@@ -107,17 +107,15 @@ python -m mcp_server.server
 
 ## Tech Stack
 
-| Layer | Tools | Role |
+| Layer | Tools / Frameworks | Role in ClaimBack MCP |
 | :--- | :--- | :--- |
-| **Frontend** | Tailwind CSS (Live Prototype) · Next.js (Prod) | Responsive audit card, live What-If simulator, and approval UI |
-| **MCP Layer** | Python `FastMCP` SDK + Google OAuth 2.0 | Standardized read/draft-only tool bridge to Drive, Gmail, and Calendar |
-| **Backend & Cloud** | FastAPI (Python) · AWS Lambda + API Gateway | Hosts MCP tools and REST bridge |
-| **Document Audit** | AWS Textract · PyMuPDF · `RapidFuzz` | Multi-column bill parsing and fuzzy duplicate charge detection |
-| **Rules & Structuring** | Claude API · Pydantic · JSON Rulebook | LLM handles text structuring; pure Python enforces IRDAI 2024 rules |
-| **Voice Co-Pilot** | ElevenLabs Multilingual v2 (with offline Web-Speech fallback) | Spoken 30s rights briefs in English, Hindi, and Kannada |
-| **Privacy & Storage** | Microsoft Presidio · AWS S3 (SSE-KMS) · DynamoDB | Local PII redaction before LLM calls, encrypted storage, and 1-click delete |
-
----
+| **Frontend** | Tailwind CSS (Live Prototype) · Next.js (Prod) | Responsive audit workbench, Red/Green diffs, What-If simulator, and HITL approval UI |
+| **MCP Layer** | Python `FastMCP` SDK · Google OAuth 2.0 | Scoped tool bridge (`drive.readonly`, `gmail.compose`, `calendar.events`) with zero auto-send |
+| **Backend & Cloud** | FastAPI · Uvicorn · Pydantic · AWS Lambda & API Gateway | REST bridge, schema validation, and serverless execution of MCP/audit workflows |
+| **Rule & Bill Audit** | Deterministic Python Rule Engine · `RapidFuzz` · AWS Textract / PyMuPDF | Codified IRDAI 2024 checks, fuzzy duplicate line-item detection, and bill/policy parsing |
+| **Voice Co-Pilot** | ElevenLabs Multilingual v2 (with browser Web-Speech fallback) | Spoken ~30s claim & rights briefs in English (`EN`), Hindi (`HI`), and Kannada (`KN`) |
+| **Privacy & Storage** | Microsoft Presidio · AWS S3 (SSE-KMS) · AWS DynamoDB | Local PII redaction before LLM calls, encrypted document storage, and audit/approval trails |
+```[cite: 6, 7]
 
 ## Repository Structure
 
