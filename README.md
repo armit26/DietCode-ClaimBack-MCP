@@ -48,7 +48,7 @@ ClaimBack MCP connects a family's everyday apps via **Model Context Protocol (MC
 
 ### IRDAI 2024 Rules Verified (`rules/irdai_2024_rules.json`)
 
-| Rule ID | Mandate | Regulatory Reference |
+| Rule ID | Mandate | Regulatory Reference | 
 | :--- | :--- | :--- |
 | `IRDAI_CASHLESS_1HR` | Initial cashless decision within **1 hour** of request | Sep 2024 Circular, Sec I, Part B, V.3(i), 1(i) |
 | `IRDAI_DISCHARGE_3HR` | Final discharge authorization within **3 hours** (extra stay cost borne by insurer from shareholders' funds) | Sep 2024 Circular, Sec I, Part B, V.3(i), 2(i)–(ii) |
