@@ -8,6 +8,7 @@ token.json
 __pycache__/
 *.py[cod]
 .venv/
+.vercel/
 
 
 node_modules/
@@ -25,3 +26,5 @@ client_secret*.json
 uploads/
 venv/
 voice_clips/
+.vercel
+.env*

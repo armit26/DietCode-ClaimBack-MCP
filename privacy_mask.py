@@ -15,7 +15,11 @@ try:
     from presidio_anonymizer.entities import OperatorConfig
 except ModuleNotFoundError as error:
     missing_module = error.name or ""
-    if missing_module != "spacy" and not missing_module.startswith("spacy."):
+    optional_modules = ("spacy", "presidio_analyzer", "presidio_anonymizer")
+    if not any(
+        missing_module == module or missing_module.startswith(f"{module}.")
+        for module in optional_modules
+    ):
         raise
     _PRESIDIO_AVAILABLE = False
 else:

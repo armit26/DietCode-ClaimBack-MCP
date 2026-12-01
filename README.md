@@ -52,6 +52,8 @@ Open `http://127.0.0.1:8000` in your browser.
 - `POST /api/audit`
 - `POST /api/audit-upload`
 
+### Guided Insurance Chat
+The browser includes a guided, local-only helper for common claim delays, rejections, policy terms, bill questions, and escalation routes. Preset buttons show answers with citations to the bundled IRDAI 2024 rules; “Other” matches typed English questions against that same curated guidance. Chat messages are not sent to an AI provider or saved to the server. It does not read policy PDFs or provide legal advice.
 
 ## Repository Modules
 

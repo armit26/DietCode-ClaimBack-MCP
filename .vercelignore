@@ -1,0 +1,15 @@
+.env
+.env.*
+credentials.json
+token.json
+.vercel/
+uploads/
+*.db
+*.sqlite
+*.sqlite3
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+.vscode/
+.git/

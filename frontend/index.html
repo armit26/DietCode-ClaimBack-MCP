@@ -105,6 +105,7 @@
     html.dark input[type="file"]::file-selector-button:hover { background-color: #333333 !important; }
     html.dark .soft-scroll::-webkit-scrollbar-thumb { background: #333333; }
   </style>
+  <link rel="stylesheet" href="/static/chatbot.css">
 </head>
 <body class="min-h-screen flex flex-col">
 
@@ -169,6 +170,12 @@
         <span id="sync-step-text" class="truncate">Querying Google Drive OAuth (drive.readonly)...</span>
       </div>
       <button onclick="document.getElementById('sync-banner').classList.add('hidden')" class="text-[11px] text-indigo-200 hover:text-white shrink-0">Dismiss</button>
+    </div>
+  </div>
+
+  <div class="w-full max-w-[1600px] mx-auto px-5 lg:px-8 pt-4">
+    <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900" role="note">
+      Demo only: deployed uploads use temporary storage and may not persist. Do not upload real patient or insurance documents.
     </div>
   </div>
 
@@ -649,6 +656,37 @@
     </div>
   </div>
 
+  <aside id="claimback-chatbot" aria-label="ClaimBack guided insurance help">
+    <button id="cb-chat-launcher" type="button" aria-expanded="false" aria-controls="cb-chat-panel">
+      <span class="cb-chat-launcher-icon" aria-hidden="true">?</span>
+      <span>Chat with ClaimBack</span>
+    </button>
+    <section id="cb-chat-panel" role="dialog" aria-modal="false" aria-labelledby="cb-chat-title" aria-hidden="true" hidden>
+      <header class="cb-chat-header">
+        <div>
+          <h2 id="cb-chat-title">ClaimBack Help</h2>
+          <p>Guided answers · stays in your browser</p>
+        </div>
+        <button id="cb-chat-close" type="button" aria-label="Close chat">×</button>
+      </header>
+      <div class="cb-chat-disclaimer">
+        General guidance based on the app’s bundled IRDAI 2024 rules, not legal advice. Check current rules and your policy wording. Don’t enter names, policy numbers, or medical details.
+      </div>
+      <div id="cb-chat-messages" class="cb-chat-messages" role="log" aria-live="polite" aria-relevant="additions"></div>
+      <div id="cb-chat-actions" class="cb-chat-actions" aria-label="Suggested questions"></div>
+      <form id="cb-chat-form" class="cb-chat-form" hidden>
+        <label for="cb-chat-input">Ask a question (up to 500 characters)</label>
+        <textarea id="cb-chat-input" maxlength="500" rows="2" placeholder="For example: My reimbursement has been pending for 20 days." autocomplete="off"></textarea>
+        <div class="cb-chat-form-footer">
+          <span id="cb-chat-char-count">0 / 500</span>
+          <button type="submit">Send</button>
+        </div>
+      </form>
+      <footer class="cb-chat-footer">Stays in this tab · Not sent to AI or saved to server</footer>
+    </section>
+  </aside>
+
+  <script src="/static/chatbot.js"></script>
   <script>
     let caseData = null;
     let currentAudit = null;

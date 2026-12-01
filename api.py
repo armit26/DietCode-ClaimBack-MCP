@@ -1,4 +1,5 @@
 import hashlib
+import os
 import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -32,9 +33,17 @@ from mcp_server.server import mcp
 
 BASE_DIR = Path(__file__).resolve().parent
 FRONTEND_DIR = BASE_DIR / "frontend"
-UPLOADS_DIR = BASE_DIR / "uploads"
+IS_VERCEL = os.getenv("VERCEL") == "1"
+UPLOADS_DIR = (
+    Path("/tmp/claimback/uploads") if IS_VERCEL else BASE_DIR / "uploads"
+)
 VOICE_DIR = BASE_DIR / "voice_clips"
 VAULT_DB = UPLOADS_DIR / "claimback_vault.db"
+VAULT_STORAGE_BACKEND = (
+    "Temporary per-instance SQLite on Vercel (not durable)"
+    if IS_VERCEL
+    else "Local SQLite + Ephemeral Vault (DPDP 1-Click Purge Ready)"
+)
 
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 VOICE_DIR.mkdir(parents=True, exist_ok=True)
@@ -126,7 +135,7 @@ def save_vault_record(
         "items_extracted": items_extracted,
         "duplicate_total_inr": duplicate_total_inr,
         "breach_count": breach_count,
-        "storage_backend": "Local SQLite + Ephemeral Vault (DPDP 1-Click Purge Ready)",
+        "storage_backend": VAULT_STORAGE_BACKEND,
     }
 
 
@@ -595,7 +604,7 @@ def list_vault_records():
             """
         ).fetchall()
     return {
-        "storage_backend": "Local SQLite + Ephemeral Vault (DPDP 1-Click Purge Ready)",
+        "storage_backend": VAULT_STORAGE_BACKEND,
         "records": [dict(row) for row in rows],
     }
 
@@ -624,7 +633,12 @@ def dpdp_delete_vault_record(record_id: str):
         "deleted": True,
         "record_id": record_id,
         "purged_files": purged_files,
-        "message": "PDF file(s) wiped from disk and metadata purged from SQLite vault (DPDP compliant).",
+        "message": (
+            "Record removed from this function instance's temporary storage; "
+            "Vercel may route future requests elsewhere or clear this data."
+            if IS_VERCEL
+            else "PDF file(s) wiped from disk and metadata purged from SQLite vault (DPDP compliant)."
+        ),
     }
 
 
