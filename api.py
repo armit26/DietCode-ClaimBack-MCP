@@ -366,23 +366,35 @@ def evaluate_audit(
     duplicates = detect_duplicate_bill_items(bill_items)
     total_dupe_inr = sum(d.amount_inr for d in duplicates)
     amount_lakhs = claimed_amount / 100000
+    bill_line_count = len(bill_items)
+    bill_total_inr = sum(int(item.get("amount_inr", 0)) for item in bill_items)
+    duplicate_count = len(duplicates)
 
     voice_briefs = {
         "EN": (
             f"Stay calm. We verified {coverage_months} continuous months of coverage in your Drive history for your "
-            f"₹{amount_lakhs:.2f} Lakh claim. We found {len(breaches)} IRDAI 2024 violations and ₹{total_dupe_inr:,} "
-            f"in duplicate hospital bill charges. Nothing has been sent yet. Review the draft and tap Approve."
+            f"₹{amount_lakhs:.2f} Lakh claim. Your hospital bill has {bill_line_count} line items totaling "
+            f"₹{bill_total_inr:,}. We found {len(breaches)} IRDAI 2024 violations and {duplicate_count} possible "
+            f"duplicate charges worth ₹{total_dupe_inr:,}. Nothing has been sent yet. Review the draft and tap Approve."
         ),
         "HI": (
             f"घबराएं नहीं। हमने आपकी Google Drive से {coverage_months} महीनों की लगातार पॉलिसी हिस्ट्री जांची है। "
-            f"₹{amount_lakhs:.2f} लाख के क्लेम में {len(breaches)} IRDAI 2024 नियमों का उल्लंघन तथा ₹{total_dupe_inr:,} "
-            f"के डुप्लीकेट बिल चार्ज मिले हैं। आपकी अनुमति के बिना कोई ईमेल नहीं भेजा जाएगा।"
+            f"₹{amount_lakhs:.2f} लाख के क्लेम के अस्पताल बिल में {bill_line_count} मदें हैं, कुल ₹{bill_total_inr:,}। "
+            f"{len(breaches)} IRDAI 2024 नियमों का उल्लंघन और ₹{total_dupe_inr:,} के {duplicate_count} संभावित डुप्लीकेट "
+            f"चार्ज मिले हैं। आपकी अनुमति के बिना कुछ भी नहीं भेजा जाएगा।"
         ),
         "KN": (
             f"ಗಾಬರಿಯಾಗಬೇಡಿ. ನಿಮ್ಮ Google Drive ನಿಂದ {coverage_months} ತಿಂಗಳ ನಿರಂತರ ಪಾಲಿಸಿ ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗಿದೆ. "
-            f"₹{amount_lakhs:.2f} ಲಕ್ಷದ ಕ್ಲೈಮ್‌ನಲ್ಲಿ {len(breaches)} IRDAI 2024 ನಿಯಮ ಉಲ್ಲಂಘನೆಗಳು ಹಾಗೂ ₹{total_dupe_inr:,} "
-            f"ನಕಲಿ ಆಸ್ಪತ್ರೆ ಬಿಲ್ ಶುಲ್ಕಗಳು ಪತ್ತೆಯಾಗಿವೆ. ನಿಮ್ಮ ಅನುಮೋದನೆ ಇಲ್ಲದೆ ಯಾವುದೇ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ."
+            f"₹{amount_lakhs:.2f} ಲಕ್ಷದ ಕ್ಲೈಮ್‌ನ ಆಸ್ಪತ್ರೆ ಬಿಲ್‌ನಲ್ಲಿ {bill_line_count} ಸಾಲುಗಳಿದ್ದು, ಒಟ್ಟು ₹{bill_total_inr:,} ಆಗಿದೆ. "
+            f"{len(breaches)} IRDAI 2024 ನಿಯಮ ಉಲ್ಲಂಘನೆಗಳು ಮತ್ತು ₹{total_dupe_inr:,} ಮೌಲ್ಯದ {duplicate_count} ಸಂಭಾವ್ಯ "
+            f"ನಕಲಿ ಶುಲ್ಕಗಳು ಕಂಡುಬಂದಿವೆ. ನಿಮ್ಮ ಅನುಮೋದನೆ ಇಲ್ಲದೆ ಏನನ್ನೂ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ."
         ),
+    }
+
+    bill_summaries = {
+        "EN": f"Bill summary: {bill_line_count} line items totaling ₹{bill_total_inr:,}; {duplicate_count} possible duplicates worth ₹{total_dupe_inr:,}.",
+        "HI": f"बिल सारांश: {bill_line_count} मदें, कुल ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} के {duplicate_count} संभावित डुप्लीकेट चार्ज।",
+        "KN": f"ಬಿಲ್ ಸಾರಾಂಶ: {bill_line_count} ಸಾಲುಗಳು, ಒಟ್ಟು ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} ಮೌಲ್ಯದ {duplicate_count} ಸಂಭಾವ್ಯ ನಕಲಿ ಶುಲ್ಕಗಳು.",
     }
 
     report = AuditReport(
@@ -401,6 +413,7 @@ def evaluate_audit(
         "report": report.model_dump(),
         "all_rules": all_rules_eval,
         "bill_items": bill_items,
+        "bill_summaries": bill_summaries,
         "bill_source": bill_source,
         "inputs_used": {
             "coverage_months": coverage_months,
