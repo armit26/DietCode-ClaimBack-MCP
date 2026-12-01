@@ -366,23 +366,84 @@ def evaluate_audit(
     duplicates = detect_duplicate_bill_items(bill_items)
     total_dupe_inr = sum(d.amount_inr for d in duplicates)
     amount_lakhs = claimed_amount / 100000
+    bill_line_count = len(bill_items)
+    bill_total_inr = sum(int(item.get("amount_inr", 0)) for item in bill_items)
+    duplicate_count = len(duplicates)
 
     voice_briefs = {
         "EN": (
             f"Stay calm. We verified {coverage_months} continuous months of coverage in your Drive history for your "
-            f"₹{amount_lakhs:.2f} Lakh claim. We found {len(breaches)} IRDAI 2024 violations and ₹{total_dupe_inr:,} "
-            f"in duplicate hospital bill charges. Nothing has been sent yet. Review the draft and tap Approve."
+            f"₹{amount_lakhs:.2f} Lakh claim. Your hospital bill has {bill_line_count} line items totaling "
+            f"₹{bill_total_inr:,}. We found {len(breaches)} IRDAI 2024 violations and {duplicate_count} possible "
+            f"duplicate charges worth ₹{total_dupe_inr:,}. Nothing has been sent yet. Review the draft and tap Approve."
         ),
         "HI": (
             f"घबराएं नहीं। हमने आपकी Google Drive से {coverage_months} महीनों की लगातार पॉलिसी हिस्ट्री जांची है। "
-            f"₹{amount_lakhs:.2f} लाख के क्लेम में {len(breaches)} IRDAI 2024 नियमों का उल्लंघन तथा ₹{total_dupe_inr:,} "
-            f"के डुप्लीकेट बिल चार्ज मिले हैं। आपकी अनुमति के बिना कोई ईमेल नहीं भेजा जाएगा।"
+            f"₹{amount_lakhs:.2f} लाख के क्लेम के अस्पताल बिल में {bill_line_count} मदें हैं, कुल ₹{bill_total_inr:,}। "
+            f"{len(breaches)} IRDAI 2024 नियमों का उल्लंघन और ₹{total_dupe_inr:,} के {duplicate_count} संभावित डुप्लीकेट "
+            f"चार्ज मिले हैं। आपकी अनुमति के बिना कुछ भी नहीं भेजा जाएगा।"
         ),
         "KN": (
             f"ಗಾಬರಿಯಾಗಬೇಡಿ. ನಿಮ್ಮ Google Drive ನಿಂದ {coverage_months} ತಿಂಗಳ ನಿರಂತರ ಪಾಲಿಸಿ ದಾಖಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗಿದೆ. "
-            f"₹{amount_lakhs:.2f} ಲಕ್ಷದ ಕ್ಲೈಮ್‌ನಲ್ಲಿ {len(breaches)} IRDAI 2024 ನಿಯಮ ಉಲ್ಲಂಘನೆಗಳು ಹಾಗೂ ₹{total_dupe_inr:,} "
-            f"ನಕಲಿ ಆಸ್ಪತ್ರೆ ಬಿಲ್ ಶುಲ್ಕಗಳು ಪತ್ತೆಯಾಗಿವೆ. ನಿಮ್ಮ ಅನುಮೋದನೆ ಇಲ್ಲದೆ ಯಾವುದೇ ಇಮೇಲ್ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ."
+            f"₹{amount_lakhs:.2f} ಲಕ್ಷದ ಕ್ಲೈಮ್‌ನ ಆಸ್ಪತ್ರೆ ಬಿಲ್‌ನಲ್ಲಿ {bill_line_count} ಸಾಲುಗಳಿದ್ದು, ಒಟ್ಟು ₹{bill_total_inr:,} ಆಗಿದೆ. "
+            f"{len(breaches)} IRDAI 2024 ನಿಯಮ ಉಲ್ಲಂಘನೆಗಳು ಮತ್ತು ₹{total_dupe_inr:,} ಮೌಲ್ಯದ {duplicate_count} ಸಂಭಾವ್ಯ "
+            f"ನಕಲಿ ಶುಲ್ಕಗಳು ಕಂಡುಬಂದಿವೆ. ನಿಮ್ಮ ಅನುಮೋದನೆ ಇಲ್ಲದೆ ಏನನ್ನೂ ಕಳುಹಿಸಲಾಗುವುದಿಲ್ಲ."
         ),
+        "TA": (
+            f"கவலைப்பட வேண்டாம். உங்கள் காப்பீட்டின் {coverage_months} மாதத் தொடர்ச்சியான கவரேஜையும் "
+            f"₹{amount_lakhs:.2f} லட்சம் கோரிக்கையையும் சரிபார்த்தோம். மருத்துவமனை பில்லில் {bill_line_count} வரிகள், "
+            f"மொத்தம் ₹{bill_total_inr:,}. {len(breaches)} IRDAI 2024 விதிமீறல்களும் ₹{total_dupe_inr:,} மதிப்பிலான "
+            f"{duplicate_count} சாத்தியமான இரட்டைக் கட்டணங்களும் கண்டறியப்பட்டன. உங்கள் அனுமதி இல்லாமல் எதுவும் அனுப்பப்படாது."
+        ),
+        "TE": (
+            f"ఆందోళన చెందకండి. మీ పాలసీకి సంబంధించిన {coverage_months} నెలల నిరంతర కవరేజీని, "
+            f"₹{amount_lakhs:.2f} లక్షల క్లెయిమ్‌ను పరిశీలించాం. ఆసుపత్రి బిల్లులో {bill_line_count} అంశాలు, మొత్తం "
+            f"₹{bill_total_inr:,}. {len(breaches)} IRDAI 2024 నిబంధనల ఉల్లంఘనలు, ₹{total_dupe_inr:,} విలువైన "
+            f"{duplicate_count} సంభావ్య డూప్లికేట్ ఛార్జీలు గుర్తించాం. మీ అనుమతి లేకుండా ఏదీ పంపబడదు."
+        ),
+        "ML": (
+            f"വിഷമിക്കേണ്ട. നിങ്ങളുടെ പോളിസിയുടെ {coverage_months} മാസത്തെ തുടർച്ചയായ പരിരക്ഷയും "
+            f"₹{amount_lakhs:.2f} ലക്ഷം ക്ലെയിമും പരിശോധിച്ചു. ആശുപത്രി ബില്ലിൽ {bill_line_count} ഇനങ്ങളുണ്ട്; ആകെ "
+            f"₹{bill_total_inr:,}. {len(breaches)} IRDAI 2024 ചട്ടലംഘനങ്ങളും ₹{total_dupe_inr:,} മൂല്യമുള്ള "
+            f"{duplicate_count} സാധ്യതയുള്ള ഇരട്ട ചാർജുകളും കണ്ടെത്തി. നിങ്ങളുടെ അനുമതിയില്ലാതെ ഒന്നും അയക്കില്ല."
+        ),
+        "BN": (
+            f"চিন্তা করবেন না। আপনার পলিসির {coverage_months} মাসের নিরবচ্ছিন্ন কভারেজ এবং ₹{amount_lakhs:.2f} লক্ষের "
+            f"ক্লেম যাচাই করেছি। হাসপাতালের বিলে {bill_line_count}টি আইটেম, মোট ₹{bill_total_inr:,}। "
+            f"{len(breaches)}টি IRDAI 2024 নিয়মের লঙ্ঘন এবং ₹{total_dupe_inr:,} মূল্যের {duplicate_count}টি সম্ভাব্য "
+            f"ডুপ্লিকেট চার্জ পাওয়া গেছে। আপনার অনুমতি ছাড়া কিছুই পাঠানো হবে না।"
+        ),
+        "MR": (
+            f"काळजी करू नका. तुमच्या पॉलिसीचे {coverage_months} महिन्यांचे सलग कव्हरेज आणि ₹{amount_lakhs:.2f} लाखांचा "
+            f"क्लेम तपासला. हॉस्पिटल बिलात {bill_line_count} नोंदी असून एकूण रक्कम ₹{bill_total_inr:,} आहे. "
+            f"{len(breaches)} IRDAI 2024 नियमांचे उल्लंघन आणि ₹{total_dupe_inr:,} किमतीचे {duplicate_count} संभाव्य "
+            f"दुबार शुल्क आढळले. तुमच्या परवानगीशिवाय काहीही पाठवले जाणार नाही."
+        ),
+        "GU": (
+            f"ચિંતા ન કરો. તમારી પોલિસીનું {coverage_months} મહિનાનું સતત કવરેજ અને ₹{amount_lakhs:.2f} લાખના "
+            f"ક્લેમની તપાસ કરી. હોસ્પિટલના બિલમાં {bill_line_count} વસ્તુઓ છે, કુલ ₹{bill_total_inr:,}. "
+            f"{len(breaches)} IRDAI 2024 નિયમોના ઉલ્લંઘન અને ₹{total_dupe_inr:,}ના {duplicate_count} સંભવિત "
+            f"ડુપ્લિકેટ ચાર્જ મળ્યા. તમારી મંજૂરી વિના કંઈ મોકલવામાં આવશે નહીં."
+        ),
+        "PA": (
+            f"ਫਿਕਰ ਨਾ ਕਰੋ। ਤੁਹਾਡੀ ਪਾਲਿਸੀ ਦੇ {coverage_months} ਮਹੀਨਿਆਂ ਦੇ ਲਗਾਤਾਰ ਕਵਰੇਜ ਅਤੇ ₹{amount_lakhs:.2f} ਲੱਖ ਦੇ "
+            f"ਕਲੇਮ ਦੀ ਜਾਂਚ ਕੀਤੀ। ਹਸਪਤਾਲ ਦੇ ਬਿੱਲ ਵਿੱਚ {bill_line_count} ਆਈਟਮ ਹਨ, ਕੁੱਲ ₹{bill_total_inr:,}। "
+            f"{len(breaches)} IRDAI 2024 ਨਿਯਮਾਂ ਦੀ ਉਲੰਘਣਾ ਅਤੇ ₹{total_dupe_inr:,} ਦੇ {duplicate_count} ਸੰਭਾਵੀ "
+            f"ਡੁਪਲੀਕੇਟ ਚਾਰਜ ਮਿਲੇ। ਤੁਹਾਡੀ ਮਨਜ਼ੂਰੀ ਤੋਂ ਬਿਨਾਂ ਕੁਝ ਵੀ ਨਹੀਂ ਭੇਜਿਆ ਜਾਵੇਗਾ।"
+        ),
+    }
+
+    bill_summaries = {
+        "EN": f"Bill summary: {bill_line_count} line items totaling ₹{bill_total_inr:,}; {duplicate_count} possible duplicates worth ₹{total_dupe_inr:,}.",
+        "HI": f"बिल सारांश: {bill_line_count} मदें, कुल ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} के {duplicate_count} संभावित डुप्लीकेट चार्ज।",
+        "KN": f"ಬಿಲ್ ಸಾರಾಂಶ: {bill_line_count} ಸಾಲುಗಳು, ಒಟ್ಟು ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} ಮೌಲ್ಯದ {duplicate_count} ಸಂಭಾವ್ಯ ನಕಲಿ ಶುಲ್ಕಗಳು.",
+        "TA": f"பில் சுருக்கம்: {bill_line_count} வரிகள், மொத்தம் ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} மதிப்பிலான {duplicate_count} சாத்தியமான இரட்டைக் கட்டணங்கள்.",
+        "TE": f"బిల్లు సారాంశం: {bill_line_count} అంశాలు, మొత్తం ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} విలువైన {duplicate_count} సంభావ్య డూప్లికేట్ ఛార్జీలు.",
+        "ML": f"ബിൽ സംഗ്രഹം: {bill_line_count} ഇനങ്ങൾ, ആകെ ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} മൂല്യമുള്ള {duplicate_count} സാധ്യതയുള്ള ഇരട്ട ചാർജുകൾ.",
+        "BN": f"বিলের সারাংশ: {bill_line_count}টি আইটেম, মোট ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} মূল্যের {duplicate_count}টি সম্ভাব্য ডুপ্লিকেট চার্জ।",
+        "MR": f"बिलाचा सारांश: {bill_line_count} नोंदी, एकूण ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} किमतीचे {duplicate_count} संभाव्य दुबार शुल्क.",
+        "GU": f"બિલનો સારાંશ: {bill_line_count} વસ્તુઓ, કુલ ₹{bill_total_inr:,}; ₹{total_dupe_inr:,}ના {duplicate_count} સંભવિત ડુપ્લિકેટ ચાર્જ.",
+        "PA": f"ਬਿੱਲ ਦਾ ਸਾਰ: {bill_line_count} ਆਈਟਮ, ਕੁੱਲ ₹{bill_total_inr:,}; ₹{total_dupe_inr:,} ਦੇ {duplicate_count} ਸੰਭਾਵੀ ਡੁਪਲੀਕੇਟ ਚਾਰਜ।",
     }
 
     report = AuditReport(
@@ -401,6 +462,7 @@ def evaluate_audit(
         "report": report.model_dump(),
         "all_rules": all_rules_eval,
         "bill_items": bill_items,
+        "bill_summaries": bill_summaries,
         "bill_source": bill_source,
         "inputs_used": {
             "coverage_months": coverage_months,

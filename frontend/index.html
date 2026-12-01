@@ -285,19 +285,28 @@
                   </div>
                   <span id="audio-control-label" class="sr-only">Play brief</span>
                   <div id="audio-status-sub" class="text-[11px] font-semibold text-[#92400E]/85">
-                    Run audit first to generate EN / हिंदी / ಕನ್ನಡ brief
+                    Run audit first to generate briefs in 10 languages
                   </div>
                 </div>
               </button>
 
-              <div class="flex items-center gap-1 text-[14px] font-bold text-[#1F2937]">
-                <button onclick="setLang('EN')" id="lbtn-EN" class="px-2.5 py-1 rounded-lg bg-[#FDE6C4] text-[#9A3412] transition">EN</button>
-                <span class="text-[#D97706]/60">·</span>
-                <button onclick="setLang('HI')" id="lbtn-HI" class="px-2.5 py-1 rounded-lg hover:bg-[#FDE6C4]/60 text-[#374151] transition">हिंदी</button>
-                <span class="text-[#D97706]/60">·</span>
-                <button onclick="setLang('KN')" id="lbtn-KN" class="px-2.5 py-1 rounded-lg hover:bg-[#FDE6C4]/60 text-[#374151] transition">ಕನ್ನಡ</button>
+              <div class="flex flex-wrap items-center justify-end gap-1 text-xs font-bold text-[#1F2937]">
+                <label for="audio-language" class="sr-only">Audio brief language</label>
+                <select id="audio-language" onchange="setLang(this.value)" class="max-w-40 rounded-lg border border-[#FDE6C4] bg-white px-2.5 py-1.5 text-[#78350F] focus:outline-none focus:ring-2 focus:ring-[#C2410C]">
+                  <option value="EN">English</option>
+                  <option value="HI">हिंदी</option>
+                  <option value="KN">ಕನ್ನಡ</option>
+                  <option value="TA">தமிழ்</option>
+                  <option value="TE">తెలుగు</option>
+                  <option value="ML">മലയാളം</option>
+                  <option value="BN">বাংলা</option>
+                  <option value="MR">मराठी</option>
+                  <option value="GU">ગુજરાતી</option>
+                  <option value="PA">ਪੰਜਾਬੀ</option>
+                </select>
                 <span id="audio-timer" class="ml-1.5 text-xs font-semibold text-[#92400E]">(0:00)</span>
                 <button type="button" onclick="stopAudio()" class="ml-1 rounded-lg px-2 py-1 text-xs text-[#92400E] hover:bg-[#FDE6C4]" aria-label="Stop audio brief">Stop</button>
+                <button type="button" onclick="shareAudioBrief()" class="rounded-lg px-2 py-1 text-xs text-[#92400E] hover:bg-[#FDE6C4]" aria-label="Share audio brief">Share</button>
               </div>
             </div>
 
@@ -308,6 +317,10 @@
               <p id="audio-transcript" class="text-[12.5px] text-[#78350F] leading-relaxed font-medium">
                 Audio summary will appear here after running the audit.
               </p>
+              <p id="audio-bill-summary" class="rounded-xl bg-white/70 border border-[#FDE6C4] px-3 py-2 text-[11.5px] text-[#78350F] leading-relaxed" role="status" aria-live="polite">
+                Bill summary will appear here after running the audit.
+              </p>
+              <p id="audio-share-status" class="text-[11px] text-[#92400E]" role="status" aria-live="polite"></p>
             </div>
           </div>
 
@@ -930,6 +943,12 @@
 
       // Audio Transcript & Status
       document.getElementById('audio-transcript').textContent = rep.voice_briefs[currentLang] || '';
+      const billItems = data.bill_items || [];
+      const billTotal = billItems.reduce((sum, item) => sum + (Number(item.amount_inr) || 0), 0);
+      const billSummary = data.bill_summaries?.[currentLang] || (billItems.length
+        ? `Bill summary: ${billItems.length} line item${billItems.length === 1 ? '' : 's'} totaling ₹${billTotal.toLocaleString('en-IN')}. ${rep.duplicate_charges.length} possible duplicate charge${rep.duplicate_charges.length === 1 ? '' : 's'} flagged (₹${rep.total_duplicate_overcharge_inr.toLocaleString('en-IN')}).`
+        : 'No bill line items were extracted. Upload a bill and run the audit to see its summary.');
+      document.getElementById('audio-bill-summary').textContent = billSummary;
       updateAudioIdleLabel();
     }
 
@@ -1035,19 +1054,45 @@
 
     function setLang(lang) {
       currentLang = lang;
-      ['EN', 'HI', 'KN'].forEach(l => {
-        const btn = document.getElementById(`lbtn-${l}`);
-        btn.className = l === lang
-          ? 'px-2.5 py-1 rounded-lg bg-[#FDE6C4] text-[#9A3412] transition'
-          : 'px-2.5 py-1 rounded-lg hover:bg-[#FDE6C4]/60 text-[#374151] transition';
-      });
+      document.getElementById('audio-language').value = lang;
       if (currentAudit) {
         document.getElementById('audio-transcript').textContent = currentAudit.report.voice_briefs[lang] || '';
+        document.getElementById('audio-bill-summary').textContent =
+          currentAudit.bill_summaries?.[lang] || 'Bill summary is unavailable in this language.';
         updateAudioIdleLabel();
       }
       if (isPlaying) {
         stopAudio();
         toggleAudio();
+      }
+    }
+
+    async function shareAudioBrief() {
+      const status = document.getElementById('audio-share-status');
+      if (!currentAudit) {
+        status.textContent = 'Run the audit first to create a brief to share.';
+        return;
+      }
+
+      const text = [
+        currentAudit.report.voice_briefs[currentLang] || '',
+        document.getElementById('audio-bill-summary').textContent,
+      ].filter(Boolean).join('\n\n');
+
+      try {
+        if (navigator.share) {
+          await navigator.share({ title: 'ClaimBack Audio Brief', text });
+          status.textContent = 'Brief shared.';
+        } else if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(text);
+          status.textContent = 'Brief copied to clipboard.';
+        } else {
+          status.textContent = 'Sharing and clipboard are unavailable in this browser.';
+        }
+      } catch (error) {
+        status.textContent = error instanceof Error && error.name === 'AbortError'
+          ? 'Share cancelled.'
+          : `Could not share brief: ${error instanceof Error ? error.message : String(error)}`;
       }
     }
 
@@ -1080,7 +1125,19 @@
       if (!('speechSynthesis' in window)) return;
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(currentAudit.report.voice_briefs[currentLang] || '');
-      utter.lang = currentLang === 'HI' ? 'hi-IN' : currentLang === 'KN' ? 'kn-IN' : 'en-IN';
+      const speechLanguageCodes = {
+        EN: 'en-IN',
+        HI: 'hi-IN',
+        KN: 'kn-IN',
+        TA: 'ta-IN',
+        TE: 'te-IN',
+        ML: 'ml-IN',
+        BN: 'bn-IN',
+        MR: 'mr-IN',
+        GU: 'gu-IN',
+        PA: 'pa-IN',
+      };
+      utter.lang = speechLanguageCodes[currentLang] || 'en-IN';
       utter.rate = 0.96;
 
       utter.onstart = () => {
