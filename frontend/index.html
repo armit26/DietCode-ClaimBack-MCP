@@ -104,6 +104,23 @@
     html.dark input[type="file"]::file-selector-button { background-color: #242424 !important; color: #F5F5F5 !important; }
     html.dark input[type="file"]::file-selector-button:hover { background-color: #333333 !important; }
     html.dark .soft-scroll::-webkit-scrollbar-thumb { background: #333333; }
+    @keyframes theme-reveal-down {
+      0% { clip-path: circle(0 at var(--theme-origin-x) var(--theme-origin-y)); }
+      12% { clip-path: circle(14vmin at var(--theme-origin-x) var(--theme-origin-y)); }
+      100% { clip-path: circle(150vmax at var(--theme-origin-x) calc(var(--theme-origin-y) + 100vh)); }
+    }
+    @keyframes theme-reveal-left {
+      0% { clip-path: circle(0 at var(--theme-origin-x) var(--theme-origin-y)); }
+      12% { clip-path: circle(14vmin at var(--theme-origin-x) var(--theme-origin-y)); }
+      100% { clip-path: circle(150vmax at calc(var(--theme-origin-x) - 100vw) var(--theme-origin-y)); }
+    }
+    ::view-transition-old(root) { animation: none; }
+    html[data-theme-transition="down"]::view-transition-new(root) {
+      animation: theme-reveal-down 850ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    html[data-theme-transition="left"]::view-transition-new(root) {
+      animation: theme-reveal-left 850ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -1423,9 +1440,30 @@
     }
 
     function toggleTheme() {
-      const next = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      const root = document.documentElement;
+      const next = root.classList.contains('dark') ? 'light' : 'dark';
       localStorage.setItem('claimback-theme', next);
-      applyTheme(next);
+
+      if (!document.startViewTransition || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        applyTheme(next);
+        return;
+      }
+
+      const button = document.getElementById('theme-toggle-btn');
+      const buttonBounds = button.getBoundingClientRect();
+      root.style.setProperty('--theme-origin-x', `${buttonBounds.left + buttonBounds.width / 2}px`);
+      root.style.setProperty('--theme-origin-y', `${buttonBounds.top + buttonBounds.height / 2}px`);
+      root.dataset.themeTransition = next === 'dark' ? 'down' : 'left';
+      button.disabled = true;
+
+      const transition = document.startViewTransition(() => applyTheme(next));
+      const cleanup = () => {
+        root.removeAttribute('data-theme-transition');
+        root.style.removeProperty('--theme-origin-x');
+        root.style.removeProperty('--theme-origin-y');
+        button.disabled = false;
+      };
+      transition.finished.then(cleanup, cleanup);
     }
 
     applyTheme(localStorage.getItem('claimback-theme') || 'light');
