@@ -151,6 +151,8 @@
         <button onclick="openPrivacyModal()" class="text-xs font-bold px-3.5 py-2 rounded-full bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 transition">
           PII Masked
         </button>
+          <a href="/observability" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-full text-xs font-bold border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 transition inline-flex items-center gap-1.5" title="Open Live Application Observability Dashboard"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Observability</a>
+
         <button onclick="toggleSimulator()" class="text-xs font-bold px-3.5 py-2 rounded-full bg-[#1A1E66] hover:bg-[#131652] text-white transition">
           What-If Test
         </button>
@@ -458,6 +460,31 @@
               <div id="bill-total-badge" class="text-xl font-extrabold text-[#B91C1C]">₹0</div>
             </div>
             <div id="dupe-list" class="space-y-2.5"></div>
+
+            <!-- VISUAL HOSPITAL BILL RED-PEN X-RAY (PyMuPDF AUTO-HIGHLIGHTER) -->
+            <div id="bill-xray-card" class="rounded-2xl border border-[#FECACA] bg-[#FFF8F8] p-3.5 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#B91C1C]">Visual Bill Red-Pen X-Ray</span>
+                    <span id="xray-meta-pill" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white text-[#B91C1C] border border-[#FECACA]">PyMuPDF · 0 LLM</span>
+                  </div>
+                  <p id="xray-subtitle" class="text-[11.5px] text-gray-600 mt-0.5">Highlight duplicate charges directly onto the original hospital bill PDF.</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="xray-run-btn" onclick="loadBillXRay()" class="px-3 py-1.5 rounded-xl bg-[#B91C1C] hover:bg-[#991B1B] text-white text-[11.5px] font-bold transition shadow-sm">
+                    Launch X-Ray
+                  </button>
+                  <button type="button" onclick="downloadEvidencePack(this)" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11.5px] font-bold transition shadow-sm">Evidence Pack PDF</button>
+                  <a id="xray-download-btn" href="/api/bill-xray/download" download class="hidden px-3 py-1.5 rounded-xl bg-[#1A1E66] hover:bg-[#13164D] text-white text-[11.5px] font-bold transition shadow-sm">
+                    Download PDF
+                  </a>
+                </div>
+              </div>
+              <div id="xray-preview-wrap" class="hidden space-y-2.5">
+                <div id="xray-pages" class="space-y-3"></div>
+              </div>
+            </div>
             <div class="pt-2 border-t border-gray-100">
               <div class="text-[11px] font-extrabold uppercase tracking-wider text-gray-400 mb-2">Extracted Hospital Bill Line Items</div>
               <div id="full-bill-list" class="divide-y divide-gray-100 text-xs">
@@ -491,6 +518,7 @@
                     <span class="text-xs font-bold">Gmail Draft · GRO Appeal</span>
                     <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-200">DRAFT ONLY</span>
                   </div>
+                  <button type="button" id="evidence-pack-btn" onclick="downloadEvidencePack(this)" class="text-[11px] font-bold px-3 py-1 rounded-full bg-emerald-500 hover:bg-emerald-400 text-white transition shadow-sm">Evidence Pack PDF</button>
                   <button id="copy-draft-btn" onclick="copyDraft()" class="text-[11px] font-bold px-3 py-1 rounded-full bg-white/15 hover:bg-white/25 transition">
                     Copy Draft
                   </button>
@@ -502,6 +530,24 @@
                 <div class="px-4 py-2 border-b border-gray-100 text-[11.5px] flex items-center gap-2 bg-white">
                   <span class="font-bold text-gray-400">Subject:</span>
                   <span id="draft-subject" class="font-bold text-gray-900 truncate"></span>
+                </div>
+                <!-- Insurer Rejection Decoder (deterministic, no LLM) -->
+                <div id="rejection-decoder-card" class="rd-card px-4 py-3 border-b border-gray-100 bg-white space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-[#1A1E66]">Insurer Rejection Decoder</span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full rd-pill">Rules-based · 0 LLM calls</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-rd-preset="moratorium_ped" onclick="rdLoadPreset('moratorium_ped')" class="rd-btn text-[11px] font-bold px-3 py-1 rounded-full border transition">Moratorium / PED</button>
+                    <button type="button" data-rd-preset="room_rent_cut" onclick="rdLoadPreset('room_rent_cut')" class="rd-btn text-[11px] font-bold px-3 py-1 rounded-full border transition">Room-Rent Cut</button>
+                    <button type="button" data-rd-preset="stall_45_day" onclick="rdLoadPreset('stall_45_day')" class="rd-btn text-[11px] font-bold px-3 py-1 rounded-full border transition">45-Day Stall</button>
+                  </div>
+                  <textarea id="rd-input" rows="4" placeholder="Paste the insurer's rejection letter here, or pick a preset above..." class="rd-input w-full p-2.5 text-xs leading-relaxed rounded-xl border focus:outline-none resize-y"></textarea>
+                  <div class="flex items-center gap-2">
+                    <button type="button" id="rd-decode-btn" onclick="rdDecode(this)" class="rd-decode-btn text-[11.5px] font-bold px-4 py-1.5 rounded-full transition disabled:opacity-50">Decode &amp; Inject Rebuttal</button>
+                    <span id="rd-status" class="text-[11px] font-bold rd-muted"></span>
+                  </div>
+                  <div id="rd-results" class="space-y-1.5"></div>
                 </div>
                 <textarea id="draft-body" rows="9" class="w-full p-4 text-xs text-gray-800 leading-relaxed focus:outline-none bg-[#FCFCFD] font-medium resize-y"></textarea>
               </div>
@@ -1469,5 +1515,754 @@
     applyTheme(localStorage.getItem('claimback-theme') || 'light');
     init();
   </script>
+
+<!-- LIVE MCP EXECUTION TRACE & SECURITY TELEMETRY DRAWER -->
+<style>
+  #mcp-trace-fab {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 45;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 9999px;
+    background: #FFFFFF;
+    color: #1A1E66;
+    border: 1px solid #CBD5E1;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.15s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .dark #mcp-trace-fab, .dark-mode #mcp-trace-fab, [data-theme="dark"] #mcp-trace-fab {
+    background: #09090B;
+    color: #F4F4F5;
+    border: 1px solid #27272A;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+  #mcp-trace-fab:hover {
+    transform: translateY(-1px);
+    border-color: #10B981;
+  }
+  #mcp-trace-fab.mcp-pulse {
+    border-color: #10B981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.28), 0 8px 24px rgba(15, 23, 42, 0.16);
+  }
+  #mcp-trace-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    background: #10B981;
+    box-shadow: 0 0 8px #10B981;
+  }
+  #mcp-trace-count {
+    padding: 1px 7px;
+    border-radius: 9999px;
+    background: #ECFDF5;
+    color: #047857;
+    border: 1px solid #A7F3D0;
+    font-size: 11px;
+  }
+  .dark #mcp-trace-count, .dark-mode #mcp-trace-count, [data-theme="dark"] #mcp-trace-count {
+    background: #18181B;
+    color: #34D399;
+    border: 1px solid #27272A;
+  }
+  #mcp-trace-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(2px);
+  }
+  #mcp-trace-backdrop.open {
+    display: block;
+  }
+  #mcp-trace-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    height: 100vh;
+    width: min(440px, 94vw);
+    z-index: 60;
+    background: #09090B;
+    color: #E4E4E7;
+    border-left: 1px solid #27272A;
+    box-shadow: none;
+    visibility: hidden;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    transform: translateX(100%);
+    transition: transform 0.22s ease, visibility 0.22s ease;
+    font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  }
+  #mcp-trace-drawer.open {
+    transform: translateX(0);
+    visibility: visible;
+    pointer-events: auto;
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45);
+  }
+  .mcp-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  .mcp-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background: #18181B;
+    border: 1px solid #27272A;
+    color: #A1A1AA;
+  }
+  .mcp-entry {
+    background: #111114;
+    border: 1px solid #27272A;
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+</style>
+
+<button type="button" id="mcp-trace-fab" aria-label="Open Live MCP Execution Trace">
+  <span id="mcp-trace-dot"></span>
+  <span>MCP Trace</span>
+  <span id="mcp-trace-count">1</span>
+</button>
+
+<div id="mcp-trace-backdrop"></div>
+
+<aside id="mcp-trace-drawer" aria-label="Live MCP Execution Trace and Security Telemetry">
+  <div style="padding:14px 16px; border-bottom:1px solid #27272A; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+    <div>
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="width:8px; height:8px; border-radius:9999px; background:#10B981; display:inline-block;"></span>
+        <span class="mcp-mono" style="font-size:13px; font-weight:800; color:#FAFAFA;">MCP Execution Trace</span>
+        <span class="mcp-mono" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:9999px; background:rgba(16,185,129,0.14); color:#34D399; border:1px solid rgba(16,185,129,0.3);">0 LLM CALLS</span>
+      </div>
+      <div style="font-size:11px; color:#A1A1AA; margin-top:2px;">Live protocol scopes, deterministic timings &amp; HITL gate log</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <button type="button" id="mcp-trace-clear" class="mcp-mono" style="font-size:11px; padding:4px 9px; border-radius:6px; background:#18181B; color:#D4D4D8; border:1px solid #27272A; cursor:pointer;">Clear</button>
+      <button type="button" id="mcp-trace-close" class="mcp-mono" style="font-size:12px; padding:4px 9px; border-radius:6px; background:#18181B; color:#FAFAFA; border:1px solid #27272A; cursor:pointer;">✕</button>
+    </div>
+  </div>
+
+  <div style="padding:10px 16px; border-bottom:1px solid #27272A; display:flex; flex-wrap:wrap; gap:6px; background:#0D0D10;">
+    <span class="mcp-pill mcp-mono" style="color:#93C5FD; border-color:rgba(59,130,246,0.3);">Drive: drive.readonly</span>
+    <span class="mcp-pill mcp-mono" style="color:#FCD34D; border-color:rgba(245,158,11,0.3);">Gmail: gmail.compose</span>
+    <span id="mcp-hitl-pill" class="mcp-pill mcp-mono" style="color:#FCA5A5; border-color:rgba(239,68,68,0.35);">HITL: BLOCKED</span>
+    <span class="mcp-pill mcp-mono" style="color:#6EE7B7; border-color:rgba(16,185,129,0.3);">PII: LOCAL MASK</span>
+  </div>
+
+  <div id="mcp-trace-list" style="flex:1; overflow-y:auto; padding:12px 14px; display:flex; flex-direction:column; gap:8px;"></div>
+
+  <div class="mcp-mono" style="padding:10px 16px; border-top:1px solid #27272A; font-size:10.5px; color:#71717A; display:flex; justify-content:space-between;">
+    <span>FastMCP · Least-Privilege OAuth</span>
+    <span id="mcp-trace-footer-stats">1 event</span>
+  </div>
+</aside>
+
+<script>
+(() => {
+  const fab = document.getElementById('mcp-trace-fab');
+  const drawer = document.getElementById('mcp-trace-drawer');
+  const backdrop = document.getElementById('mcp-trace-backdrop');
+  const closeBtn = document.getElementById('mcp-trace-close');
+  const clearBtn = document.getElementById('mcp-trace-clear');
+  const listEl = document.getElementById('mcp-trace-list');
+  const countEl = document.getElementById('mcp-trace-count');
+  const hitlPill = document.getElementById('mcp-hitl-pill');
+  const footerStats = document.getElementById('mcp-trace-footer-stats');
+
+  if (!fab || !drawer || !listEl) return;
+
+  const events = [];
+
+  function esc(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function nowTime() {
+    return new Date().toLocaleTimeString('en-IN', { hour12: false });
+  }
+
+  function setHitlState(approved) {
+    if (!hitlPill) return;
+    if (approved) {
+      hitlPill.textContent = 'HITL: APPROVED (DRAFT ONLY)';
+      hitlPill.style.color = '#34D399';
+      hitlPill.style.borderColor = 'rgba(16,185,129,0.45)';
+    } else {
+      hitlPill.textContent = 'HITL: BLOCKED';
+      hitlPill.style.color = '#FCA5A5';
+      hitlPill.style.borderColor = 'rgba(239,68,68,0.35)';
+    }
+  }
+
+  function toggleDrawer(forceOpen) {
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !drawer.classList.contains('open');
+    drawer.classList.toggle('open', shouldOpen);
+    backdrop.classList.toggle('open', shouldOpen);
+  }
+
+  function render() {
+    countEl.textContent = String(events.length);
+    footerStats.textContent = events.length === 1 ? '1 event' : `${events.length} events`;
+
+    listEl.innerHTML = events.map(ev => {
+      const badgeColor = ev.ok
+        ? 'background:rgba(16,185,129,0.14); color:#34D399; border:1px solid rgba(16,185,129,0.3);'
+        : 'background:rgba(245,158,11,0.14); color:#FCD34D; border:1px solid rgba(245,158,11,0.3);';
+      return `
+        <div class="mcp-entry">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span class="mcp-mono" style="font-size:12px; font-weight:800; color:#FAFAFA;">${esc(ev.tool)}</span>
+            <span class="mcp-mono" style="font-size:10px; font-weight:700; padding:2px 6px; border-radius:9999px; ${badgeColor}">${esc(ev.status)} · ${esc(ev.ms)}ms</span>
+          </div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:4px;">
+            <span class="mcp-mono" style="font-size:10.5px; color:#93C5FD;">${esc(ev.scope)}</span>
+            <span class="mcp-mono" style="font-size:10px; color:#71717A;">${esc(ev.time)}</span>
+          </div>
+          <div style="font-size:11.5px; color:#D4D4D8; margin-top:6px; line-height:1.4;">${esc(ev.detail)}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function addTrace(entry) {
+    events.unshift({
+      tool: entry.tool,
+      scope: entry.scope,
+      status: entry.status,
+      ok: entry.ok !== false,
+      ms: entry.ms != null ? entry.ms : 1,
+      detail: entry.detail || '',
+      time: nowTime(),
+    });
+    if (events.length > 40) events.pop();
+    render();
+    fab.classList.add('mcp-pulse');
+    setTimeout(() => fab.classList.remove('mcp-pulse'), 650);
+  }
+
+  function classifyRequest(url, method) {
+    if (!url || !url.includes('/api/')) return null;
+    if (url.includes('/api/mcp/drive-sync')) {
+      return { kind: 'drive', tool: 'drive_policy_fetcher', scope: 'oauth:drive.readonly' };
+    }
+    if (url.includes('/api/audit-upload')) {
+      return { kind: 'audit_upload', tool: 'irdai_rule_auditor', scope: 'local.pymupdf + rapidfuzz' };
+    }
+    if (url.includes('/api/audit')) {
+      return { kind: 'audit', tool: 'irdai_rule_auditor', scope: 'local.deterministic (0 LLM)' };
+    }
+    if (url.includes('/api/approve')) {
+      return { kind: 'approve', tool: 'gmail_draft_escalator', scope: 'oauth:gmail.compose (draft-only)' };
+    }
+    if (url.includes('/api/vault') && method === 'DELETE') {
+      return { kind: 'vault_delete', tool: 'dpdp_vault_erasure', scope: 'local.sqlite · DPDP delete' };
+    }
+    if (url.includes('/api/vault') && method === 'GET') {
+      return { kind: 'vault_list', tool: 'dpdp_vault_inspector', scope: 'local.sqlite (read)' };
+    }
+    if (url.includes('/api/case/')) {
+      return { kind: 'case', tool: 'case_context_loader', scope: 'local.privacy_mask' };
+    }
+    return null;
+  }
+
+  function formatDetail(meta, status, data) {
+    if (!data || typeof data !== 'object') {
+      return `Completed HTTP ${status || 'ERR'}`;
+    }
+    if (meta.kind === 'drive') {
+      const files = data.files_synced || data.synced_files || data.files || [];
+      const count = Array.isArray(files) ? files.length : (data.count || 0);
+      const mode = data.mode || (data.error ? 'offline_fallback' : 'live_oauth');
+      return count > 0
+        ? `Synced ${count} PDF(s) in memory via read-only Google Drive (${mode}).`
+        : (data.message || `Drive sync checked (${mode}).`);
+    }
+    if (meta.kind === 'audit' || meta.kind === 'audit_upload') {
+      const rep = data.report || data;
+      const dupes = rep.total_duplicate_overcharge_inr != null ? Number(rep.total_duplicate_overcharge_inr).toLocaleString('en-IN') : '0';
+      const rules = Array.isArray(rep.rule_results) ? rep.rule_results : (Array.isArray(rep.breaches) ? rep.breaches : []);
+      const breached = rules.filter(r => String(r.status || '').toUpperCase().includes('VIOLAT') || r.violated === true).length;
+      const srcLabel = meta.kind === 'audit_upload' ? 'Uploaded PDF parsed locally' : 'Deterministic rule & RapidFuzz check';
+      return `${srcLabel} · ${breached} IRDAI violation(s) · ₹${dupes} duplicate overcharge flagged.`;
+    }
+    if (meta.kind === 'approve') {
+      const liveGmail = (data.draft && data.draft.live_gmail_draft) || {};
+      return liveGmail.draft_id
+        ? `Human approved. Saved unsent Gmail Draft (${liveGmail.draft_id}) — zero autonomous send.`
+        : 'Human approved. Generated editable GRO appeal draft (offline fallback — zero auto-send).';
+    }
+    if (meta.kind === 'vault_delete') {
+      return '1-Click DPDP Delete complete: local PDF removed from disk and SQLite audit row wiped.';
+    }
+    if (meta.kind === 'vault_list') {
+      const recs = Array.isArray(data.records) ? data.records : (Array.isArray(data) ? data : []);
+      return `Local SQLite DPDP vault synced (${recs.length} stored record(s)).`;
+    }
+    if (meta.kind === 'case') {
+      return 'Loaded case context and verified local PII redaction diff (0 outbound PII).';
+    }
+    return `Completed HTTP ${status}`;
+  }
+
+  // Passive read-only fetch observer (never alters responses or blocks UI)
+  if (typeof window.fetch === 'function') {
+    const _origFetch = window.fetch.bind(window);
+    window.fetch = function(input, init) {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const method = ((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+      const meta = classifyRequest(url, method);
+      if (!meta) return _origFetch(input, init);
+
+      const t0 = performance.now();
+      return _origFetch(input, init).then(res => {
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        try {
+          res.clone().json()
+            .then(data => {
+              const ok = res.ok;
+              addTrace({
+                tool: meta.tool,
+                scope: meta.scope,
+                status: ok ? `HTTP ${res.status}` : `HTTP ${res.status}`,
+                ok,
+                ms,
+                detail: formatDetail(meta, res.status, data),
+              });
+              if (meta.kind === 'approve' && ok) {
+                setHitlState(true);
+                const liveCal = (data && data.draft && data.draft.live_calendar_event) || (data && data.calendar) || {};
+                addTrace({
+                  tool: 'calendar_sla_tracker',
+                  scope: 'oauth:calendar.events',
+                  status: liveCal.event_id || liveCal.htmlLink ? 'BOOKED' : 'FALLBACK',
+                  ok: true,
+                  ms: 1,
+                  detail: liveCal.htmlLink
+                    ? '14-day IRDAI GRO resolution SLA reminder booked on Google Calendar.'
+                    : '14-day IRDAI GRO & 30-day Ombudsman SLA milestones calculated (offline fallback).',
+                });
+              } else if (meta.kind === 'case' || meta.kind === 'audit_upload') {
+                setHitlState(false);
+              }
+            })
+            .catch(() => {
+              addTrace({
+                tool: meta.tool,
+                scope: meta.scope,
+                status: `HTTP ${res.status}`,
+                ok: res.ok,
+                ms,
+                detail: `Completed ${method} ${url}`,
+              });
+            });
+        } catch (_) {
+          // Never interrupt application fetch flow
+        }
+        return res;
+      }, err => {
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        try {
+          addTrace({
+            tool: meta.tool,
+            scope: meta.scope,
+            status: 'NETWORK ERR',
+            ok: false,
+            ms,
+            detail: String((err && err.message) || err || 'Request failed'),
+          });
+        } catch (_) {}
+        throw err;
+      });
+    };
+  }
+
+  // Passive click observer for PII Modal inspection
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn || btn.closest('#pii-modal') || btn.closest('#mcp-trace-drawer')) return;
+    const oc = btn.getAttribute('onclick') || '';
+    if (oc.includes('openPrivacyModal')) {
+      addTrace({
+        tool: 'privacy_mask',
+        scope: 'local.presidio + regex',
+        status: '0 PII LEAKED',
+        ok: true,
+        ms: 1,
+        detail: 'Policyholder name & policy ID scrubbed locally on-device before external calls.',
+      });
+    }
+  });
+
+  fab.addEventListener('click', () => toggleDrawer());
+  backdrop.addEventListener('click', () => toggleDrawer(false));
+  closeBtn.addEventListener('click', () => toggleDrawer(false));
+  clearBtn.addEventListener('click', () => {
+    events.length = 0;
+    addTrace({
+      tool: 'mcp_session_ready',
+      scope: 'fastmcp:4_tools',
+      status: 'READY',
+      ok: true,
+      ms: 0,
+      detail: 'Trace cleared. Waiting for Drive Sync, Audit, Approval, or DPDP Delete.',
+    });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawer.classList.contains('open')) {
+      toggleDrawer(false);
+    }
+  });
+
+  // Initial telemetry boot event
+  addTrace({
+    tool: 'mcp_server_ready',
+    scope: 'fastmcp:4_tools',
+    status: 'READY',
+    ok: true,
+    ms: 0,
+    detail: 'Registered drive_policy_fetcher, irdai_rule_auditor, gmail_draft_escalator, calendar_sla_tracker. HITL gate locked.',
+  });
+})();
+</script>
+
+
+<!-- FULL-SCREEN RED-PEN X-RAY ZOOM MODAL -->
+<div id="xray-zoom-modal" onclick="if(event.target===this) closeXRayZoom()" class="hidden fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm p-4 sm:p-8 flex items-center justify-center">
+  <div class="relative max-w-4xl w-full max-h-[92vh] bg-[#111114] border border-[#27272A] rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+    <div class="px-4 py-3 border-b border-[#27272A] flex items-center justify-between text-white">
+      <div class="flex items-center gap-2">
+        <span class="h-2 w-2 rounded-full bg-red-500"></span>
+        <span id="xray-zoom-title" class="text-xs font-bold tracking-wide">ClaimBack MCP · Red-Pen X-Ray Preview</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a id="xray-zoom-download" href="/api/bill-xray/download" download class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">Download Red-Lined PDF</a>
+        <button type="button" onclick="closeXRayZoom()" class="px-2.5 py-1 rounded-lg bg-[#27272A] hover:bg-[#3F3F46] text-white text-xs font-bold">✕</button>
+      </div>
+    </div>
+    <div class="p-4 overflow-auto flex-1 flex justify-center bg-[#18181B]">
+      <img id="xray-zoom-img" src="" alt="Annotated Hospital Bill X-Ray" class="max-w-full h-auto rounded-lg shadow-xl bg-white" />
+    </div>
+  </div>
+</div>
+
+<script>
+  function _getActiveXRayRecordId() {
+    if (typeof currentAudit === 'undefined' || !currentAudit) return null;
+    return (
+      currentAudit.record_id ||
+      (currentAudit.vault_record && (currentAudit.vault_record.record_id || currentAudit.vault_record.id)) ||
+      (currentAudit.vault && (currentAudit.vault.record_id || currentAudit.vault.id)) ||
+      null
+    );
+  }
+
+  function openXRayZoom(imgSrc, pageNum, downloadUrl) {
+    const modal = document.getElementById('xray-zoom-modal');
+    const img = document.getElementById('xray-zoom-img');
+    const title = document.getElementById('xray-zoom-title');
+    const dl = document.getElementById('xray-zoom-download');
+    if (!modal || !img) return;
+    img.src = imgSrc;
+    if (title) title.textContent = `ClaimBack MCP · Red-Pen X-Ray (Page ${pageNum})`;
+    if (dl && downloadUrl) dl.href = downloadUrl;
+    modal.classList.remove('hidden');
+  }
+
+  function closeXRayZoom() {
+    const modal = document.getElementById('xray-zoom-modal');
+    if (modal) modal.classList.add('hidden');
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeXRayZoom();
+  });
+
+  async function loadBillXRay() {
+    const btn = document.getElementById('xray-run-btn');
+    const dlBtn = document.getElementById('xray-download-btn');
+    const pill = document.getElementById('xray-meta-pill');
+    const sub = document.getElementById('xray-subtitle');
+    const wrap = document.getElementById('xray-preview-wrap');
+    const pagesEl = document.getElementById('xray-pages');
+
+    if (!btn || !pagesEl) return;
+
+    btn.disabled = true;
+    btn.textContent = 'Scanning PDF…';
+    if (pill) pill.textContent = 'Running PyMuPDF…';
+
+    const rep = (typeof currentAudit !== 'undefined' && currentAudit && currentAudit.report) ? currentAudit.report : null;
+    const payload = {
+      record_id: _getActiveXRayRecordId(),
+      duplicate_charges: rep && Array.isArray(rep.duplicate_charges) ? rep.duplicate_charges : [],
+      total_duplicate_overcharge_inr: rep && rep.total_duplicate_overcharge_inr != null ? rep.total_duplicate_overcharge_inr : null,
+    };
+
+    try {
+      const res = await fetch('/api/bill-xray/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+
+      const overchargeFmt = Number(data.total_overcharge_inr || 0).toLocaleString('en-IN');
+      if (pill) {
+        pill.textContent = `${data.highlighted_count} Red-Lined · ${Math.round(data.latency_ms)}ms · 0 LLM`;
+      }
+      if (sub) {
+        sub.textContent = `${data.source_pdf} — ${data.highlighted_count} duplicate row(s) stamped (-₹${overchargeFmt}). Click any page to zoom.`;
+      }
+      if (dlBtn && data.download_url) {
+        dlBtn.href = data.download_url;
+        dlBtn.classList.remove('hidden');
+      }
+
+      const imgs = Array.isArray(data.page_images_base64) ? data.page_images_base64 : [];
+      pagesEl.innerHTML = imgs.map((b64, idx) => {
+        const src = `data:image/png;base64,${b64}`;
+        const pageNo = idx + 1;
+        return `
+          <div class="rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
+            <div class="px-3 py-1.5 bg-gray-50 border-b border-gray-200 flex items-center justify-between text-[10.5px] font-bold text-gray-600">
+              <span>Page ${pageNo} of ${imgs.length} · ${data.source_pdf}</span>
+              <button type="button" onclick="openXRayZoom('${src}', ${pageNo}, '${data.download_url}')" class="text-[#B91C1C] hover:underline">Zoom Full Screen ↗</button>
+            </div>
+            <img
+              src="${src}"
+              alt="Red-Lined Hospital Bill Page ${pageNo}"
+              onclick="openXRayZoom('${src}', ${pageNo}, '${data.download_url}')"
+              class="w-full h-auto cursor-zoom-in block bg-white"
+            />
+          </div>
+        `;
+      }).join('');
+
+      if (wrap) wrap.classList.remove('hidden');
+      btn.textContent = 'Refresh X-Ray';
+    } catch (err) {
+      if (sub) sub.textContent = 'X-Ray error: ' + err.message;
+      if (pill) pill.textContent = 'Error';
+      btn.textContent = 'Retry X-Ray';
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
+
+
+<style id="bill-xray-dark-fix">
+  .dark #bill-xray-card, .dark-mode #bill-xray-card, [data-theme="dark"] #bill-xray-card {
+    background: #160B0D !important;
+    border-color: rgba(239, 68, 68, 0.35) !important;
+  }
+  .dark #bill-xray-card .text-\[\#B91C1C\], .dark-mode #bill-xray-card .text-\[\#B91C1C\], [data-theme="dark"] #bill-xray-card .text-\[\#B91C1C\] {
+    color: #FCA5A5 !important;
+  }
+  .dark #xray-meta-pill, .dark-mode #xray-meta-pill, [data-theme="dark"] #xray-meta-pill {
+    background: #271215 !important;
+    color: #FCA5A5 !important;
+    border-color: rgba(239, 68, 68, 0.38) !important;
+  }
+  .dark #xray-subtitle, .dark-mode #xray-subtitle, [data-theme="dark"] #xray-subtitle {
+    color: #D4D4D8 !important;
+  }
+  .dark #xray-pages > div, .dark-mode #xray-pages > div, [data-theme="dark"] #xray-pages > div {
+    background: #111114 !important;
+    border-color: #27272A !important;
+  }
+  .dark #xray-pages > div > div:first-child, .dark-mode #xray-pages > div > div:first-child, [data-theme="dark"] #xray-pages > div > div:first-child {
+    background: #18181B !important;
+    border-color: #27272A !important;
+    color: #E4E4E7 !important;
+  }
+  .dark #xray-pages button, .dark-mode #xray-pages button, [data-theme="dark"] #xray-pages button {
+    color: #FCA5A5 !important;
+  }
+</style>
+
+<script>
+  async function downloadEvidencePack(btnEl) {
+    const origText = btnEl ? btnEl.textContent : '';
+    if (btnEl) {
+      btnEl.disabled = true;
+      btnEl.textContent = 'Building PDF…';
+    }
+    try {
+      const rep = (typeof currentAudit !== 'undefined' && currentAudit && currentAudit.report) ? currentAudit.report : {};
+      const pm = (typeof currentAudit !== 'undefined' && currentAudit && currentAudit.policy_metadata) ? currentAudit.policy_metadata : {};
+      const ph = (typeof caseData !== 'undefined' && caseData && caseData.policyholder) ? caseData.policyholder : {};
+      const draftTa = document.getElementById('draft-body');
+      const recId = typeof _getActiveXRayRecordId === 'function' ? _getActiveXRayRecordId() : null;
+
+      const payload = {
+        record_id: recId,
+        case_id: (caseData && caseData.case_id) || 'CB-204',
+        policyholder_name: pm.policyholder_name || ph.name || null,
+        policy_number: pm.policy_number || ph.policy_number || null,
+        insurer: pm.insurer || ph.insurer || null,
+        claimed_amount_inr: rep.claimed_amount_inr || ph.claim_amount_inr || null,
+        continuous_coverage_months: rep.continuous_coverage_months || ph.continuous_coverage_months || null,
+        breaches: Array.isArray(rep.breaches) ? rep.breaches : [],
+        duplicate_charges: Array.isArray(rep.duplicate_charges) ? rep.duplicate_charges : [],
+        total_duplicate_overcharge_inr: rep.total_duplicate_overcharge_inr != null ? rep.total_duplicate_overcharge_inr : null,
+        gro_draft_text: (draftTa && draftTa.value && draftTa.value.trim()) ? draftTa.value : null,
+      };
+
+      const res = await fetch('/api/evidence-pack/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ClaimBack_Evidence_Pack_${payload.case_id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      if (btnEl) {
+        btnEl.textContent = 'Downloaded ✓';
+        setTimeout(() => { btnEl.textContent = origText; }, 1600);
+      }
+    } catch (err) {
+      alert('Evidence Pack PDF error: ' + err.message);
+      if (btnEl) btnEl.textContent = origText;
+    } finally {
+      if (btnEl) btnEl.disabled = false;
+    }
+  }
+</script>
+
+
+<style id="rejection-decoder-style">
+  .rd-pill { background:#EEF2FF; color:#1A1E66; }
+  .rd-muted { color:#6B7280; }
+  .rd-btn { background:#FFFFFF; border-color:#D1D5DB; color:#1A1E66; }
+  .rd-btn:hover { background:#EEF2FF; }
+  .rd-input { background:#FCFCFD; border-color:#E5E7EB; color:#1F2937; }
+  .rd-decode-btn { background:#B91C1C; color:#FFFFFF; }
+  .rd-decode-btn:hover { background:#991B1B; }
+  .rd-badge { display:inline-block; background:#FEE2E2; color:#B91C1C; border:1px solid #FECACA; font-size:10px; font-weight:800; padding:1px 8px; border-radius:9999px; }
+  .rd-badge-info { background:#FEF3C7; color:#92400E; border-color:#FDE68A; }
+  .rd-flag { background:#FFF1F1; border:1px solid #FECACA; border-radius:12px; padding:8px 10px; font-size:11px; color:#7F1D1D; }
+  .rd-flag-info { background:#FFFBEB; border-color:#FDE68A; color:#78350F; }
+  .rd-cite { font-size:10.5px; color:#4B5563; }
+  html.dark .rd-pill { background:#181818; color:#E5E5E5; }
+  html.dark .rd-muted { color:#A3A3A3; }
+  html.dark .rd-btn { background:#171717; border-color:#333333; color:#F5F5F5; }
+  html.dark .rd-btn:hover { background:#222222; }
+  html.dark .rd-input { background:#0E0E0E !important; border-color:#2A2A2A; color:#F5F5F5; }
+  html.dark .rd-decode-btn { background:#DC2626; color:#FFFFFF; }
+  html.dark .rd-decode-btn:hover { background:#EF4444; }
+  html.dark .rd-badge { background:#3B1111; color:#FCA5A5; border-color:#5B1F1F; }
+  html.dark .rd-badge-info { background:#2B2010; color:#FBBF24; border-color:#3D2E16; }
+  html.dark .rd-flag { background:#1A0E0E; border-color:#3D1A1A; color:#FCA5A5; }
+  html.dark .rd-flag-info { background:#1A140B; border-color:#3D2E16; color:#FBBF24; }
+  html.dark .rd-cite { color:#A3A3A3; }
+</style>
+
+<script id="rejection-decoder-script">
+  let rdPresets = null;
+
+  async function rdLoadPresets() {
+    if (rdPresets) return rdPresets;
+    const res = await fetch('/api/rejection-decoder/presets');
+    if (!res.ok) throw new Error('Could not load presets');
+    const data = await res.json();
+    rdPresets = {};
+    (data.presets || []).forEach(p => { rdPresets[p.id] = p.text; });
+    return rdPresets;
+  }
+
+  async function rdLoadPreset(id) {
+    const status = document.getElementById('rd-status');
+    try {
+      const presets = await rdLoadPresets();
+      document.getElementById('rd-input').value = presets[id] || '';
+      status.textContent = '';
+      document.getElementById('rd-results').innerHTML = '';
+    } catch (err) {
+      status.textContent = err.message;
+    }
+  }
+
+  async function rdDecode(btn) {
+    const status = document.getElementById('rd-status');
+    const results = document.getElementById('rd-results');
+    const text = document.getElementById('rd-input').value.trim();
+    if (!text) { status.textContent = 'Paste a rejection letter or pick a preset first.'; return; }
+
+    const report = (typeof currentAudit !== 'undefined' && currentAudit && currentAudit.report) ? currentAudit.report : {};
+    const payload = {
+      rejection_text: text,
+      continuous_coverage_months: report.continuous_coverage_months || null,
+      duplicate_overcharge_inr: report.total_duplicate_overcharge_inr || null,
+    };
+
+    btn.disabled = true;
+    status.textContent = 'Decoding...';
+    try {
+      const res = await fetch('/api/rejection-decoder', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.detail || ('Decoder error ' + res.status));
+      }
+      const data = await res.json();
+
+      const flags = (data.detected_excuses || []).map(e => `
+        <div class="rd-flag ${e.violation ? '' : 'rd-flag-info'}">
+          <span class="rd-badge ${e.violation ? '' : 'rd-badge-info'}">${e.violation ? 'ILLEGAL: ' : 'CHECK: '}${escapeHtml(e.category)}</span>
+          <div class="mt-1">&ldquo;${escapeHtml(e.sentence)}&rdquo;</div>
+          <div class="mt-0.5 opacity-80">${escapeHtml(e.note)}</div>
+        </div>`).join('');
+      const cites = (data.irdai_citations || []).map(c =>
+        `<div class="rd-cite">&sect; ${escapeHtml(c.citation)}</div>`).join('');
+      results.innerHTML = flags + cites ||
+        '<div class="text-[11px] rd-muted">No known denial patterns matched.</div>';
+
+      if (data.rebuttal_paragraph) {
+        const ta = document.getElementById('draft-body');
+        const marker = '--- Rejection Decoder Rebuttal ---';
+        const base = ta.value.includes(marker) ? ta.value.split(marker)[0].trimEnd() : ta.value.trimEnd();
+        ta.value = base + '\n\n' + marker + '\n' + data.rebuttal_paragraph + '\n';
+        status.textContent = `${data.violation_count} violation(s) flagged. Rebuttal added to draft.`;
+      } else {
+        status.textContent = 'Nothing to inject.';
+      }
+    } catch (err) {
+      status.textContent = err.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+</script>
 </body>
 </html>

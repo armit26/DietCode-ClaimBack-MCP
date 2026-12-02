@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClaimBack MCP — Live Application Observability</title>
+  <style>
+    :root {
+      --bg: #000000;
+      --bg-grid: rgba(255, 255, 255, 0.045);
+      --surface: #0A0A0C;
+      --surface-2: #111115;
+      --surface-hover: #16161C;
+      --border: #1F1F26;
+      --border-strong: #2E2E38;
+      --text: #FAFAFA;
+      --text-soft: #D4D4D8;
+      --muted: #71717A;
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --blue: #3B82F6;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+      --violet: #A855F7;
+      --violet-soft: rgba(168, 85, 247, 0.14);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --red: #EF4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --chart-bg: #060608;
+      --grid-line: rgba(255, 255, 255, 0.06);
+      --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 12px 32px rgba(0, 0, 0, 0.5);
+      --glow-color: rgba(16, 185, 129, 0.12);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+
+    html[data-theme="light"] {
+      --bg: #F4F6FB;
+      --bg-grid: rgba(26, 30, 102, 0.055);
+      --surface: #FFFFFF;
+      --surface-2: #F8FAFC;
+      --surface-hover: #F1F5F9;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --text: #0F172A;
+      --text-soft: #334155;
+      --muted: #64748B;
+      --chart-bg: #F8FAFC;
+      --grid-line: rgba(15, 23, 42, 0.07);
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+      --glow-color: rgba(16, 185, 129, 0.08);
+    }
+
+    html[data-health="WARNING"] { --glow-color: rgba(245, 158, 11, 0.13); }
+    html[data-health="DEGRADED"] { --glow-color: rgba(239, 68, 68, 0.15); }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(900px 420px at 12% -10%, var(--glow-color), transparent 65%),
+        radial-gradient(700px 360px at 88% -12%, rgba(59, 130, 246, 0.08), transparent 60%),
+        radial-gradient(var(--bg-grid) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 22px 22px;
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      padding: 20px 20px 36px;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .shell {
+      max-width: 1360px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* TOP NAVIGATION BAR */
+    .navbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand-group { display: flex; align-items: center; gap: 12px; }
+    .shield {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, #10B981, #059669);
+      display: grid; place-items: center; color: #fff;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-title {
+      font-size: 15px; font-weight: 800; letter-spacing: -0.02em;
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .brand-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      background: var(--emerald-soft); color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .live-badge.paused {
+      background: var(--surface-2); color: var(--muted); border-color: var(--border-strong);
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 999px; background: currentColor;
+      animation: livePulse 1.8s ease-out infinite;
+    }
+    .live-badge.paused .live-dot { animation: none; }
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    .nav-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .status-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 11px; border-radius: 999px;
+      font-family: var(--mono); font-size: 11px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text-soft);
+    }
+    .status-chip.healthy { color: #10B981; border-color: rgba(16, 185, 129, 0.35); background: var(--emerald-soft); }
+    .status-chip.warning { color: #F59E0B; border-color: rgba(245, 158, 11, 0.4); background: var(--amber-soft); }
+    .status-chip.degraded { color: #EF4444; border-color: rgba(239, 68, 68, 0.45); background: var(--red-soft); }
+
+    .ctrl-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 10px;
+      font-family: var(--sans); font-size: 12px; font-weight: 700;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      text-decoration: none; cursor: pointer; transition: all 0.15s ease;
+    }
+    .ctrl-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); transform: translateY(-1px); }
+    .ctrl-btn.primary {
+      background: #1A1E66; border-color: #1A1E66; color: #FFFFFF;
+    }
+    html[data-theme="dark"] .ctrl-btn.primary {
+      background: #FAFAFA; border-color: #FAFAFA; color: #09090B;
+    }
+
+    /* KPI GRID */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1024px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 600px) { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow: hidden;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+    .kpi-card:hover { border-color: var(--border-strong); }
+    .kpi-card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: var(--accent, var(--emerald));
+      opacity: 0.75;
+    }
+    .kpi-card.flash { animation: cardFlash 0.65s ease; }
+    @keyframes cardFlash {
+      0% { border-color: var(--accent, var(--emerald)); }
+      100% { border-color: var(--border); }
+    }
+
+    .card-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .card-label {
+      font-size: 11.5px; font-weight: 700; color: var(--muted);
+      letter-spacing: 0.02em; display: flex; align-items: center; gap: 7px;
+    }
+    .mini-pill {
+      font-family: var(--mono); font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 6px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+    }
+
+    .metric-row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .metric-num {
+      font-family: var(--mono); font-size: 32px; font-weight: 800;
+      letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    .metric-unit { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+    .metric-sub { font-family: var(--mono); font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+
+    .p95-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 9px; border-radius: 9px;
+      background: var(--violet-soft); border: 1px solid rgba(168, 85, 247, 0.25);
+      font-family: var(--mono); font-size: 11px; font-weight: 700; color: var(--violet);
+    }
+
+    .progress-track {
+      width: 100%; height: 6px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border); overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%; border-radius: 999px; transition: width 0.35s ease;
+    }
+
+    .device-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .device-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+      padding: 4px 8px; border-radius: 8px;
+      background: var(--surface-2); border: 1px solid var(--border); color: var(--text-soft);
+    }
+    .device-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--emerald); }
+
+    /* MAIN CHARTS & TABLES */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .chart-wrap {
+      position: relative;
+      width: 100%;
+      height: 205px;
+      border-radius: 12px;
+      background: var(--chart-bg);
+      border: 1px solid var(--border);
+      padding: 10px 10px 6px;
+    }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0;
+      z-index: 20;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: #09090B;
+      color: #FAFAFA;
+      border: 1px solid #2E2E38;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.4;
+      white-space: nowrap;
+      transition: opacity 0.12s ease;
+    }
+
+    .split-banner {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 11px; border-radius: 10px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 11px; color: var(--text-soft);
+    }
+
+    /* FILTER BAR */
+    .filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .filter-btn {
+      font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+      padding: 4px 9px; border-radius: 7px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--muted);
+      transition: all 0.15s ease;
+    }
+    .filter-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .filter-btn.active {
+      background: var(--text); color: var(--bg); border-color: var(--text);
+    }
+
+    /* TABLES */
+    .table-scroll { max-height: 340px; overflow-y: auto; }
+    .table-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .table-scroll::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+    table { width: 100%; border-collapse: collapse; }
+    th {
+      position: sticky; top: 0; z-index: 2;
+      background: var(--surface);
+      text-align: left; font-size: 10px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+      padding: 8px 10px; border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 9px 10px; border-bottom: 1px solid var(--border);
+      font-family: var(--mono); font-size: 11.5px; color: var(--text-soft);
+      vertical-align: middle;
+    }
+    tbody tr { transition: background-color 0.15s ease; }
+    tbody tr:hover { background: var(--surface-hover); }
+    tbody tr:last-child td { border-bottom: none; }
+
+    @keyframes rowArriveOk {
+      0% { background: rgba(16, 185, 129, 0.22); }
+      100% { background: transparent; }
+    }
+    @keyframes rowArriveErr {
+      0% { background: rgba(239, 68, 68, 0.26); }
+      100% { background: transparent; }
+    }
+    tr.arrive-ok { animation: rowArriveOk 1.2s ease-out; }
+    tr.arrive-err { animation: rowArriveErr 1.4s ease-out; }
+
+    .method {
+      display: inline-block; padding: 2px 6px; border-radius: 5px;
+      font-size: 9.5px; font-weight: 800; letter-spacing: 0.03em; margin-right: 4px;
+    }
+    .m-GET { background: var(--blue-soft); color: var(--blue); }
+    .m-POST { background: var(--emerald-soft); color: var(--emerald); }
+    .m-DELETE { background: var(--red-soft); color: var(--red); }
+    .m-OTHER { background: var(--surface-2); color: var(--muted); }
+
+    .code-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 999px;
+      font-size: 10.5px; font-weight: 800;
+    }
+    .code-ok { background: var(--emerald-soft); color: var(--emerald); }
+    .code-err { background: var(--red-soft); color: var(--red); }
+
+    .lat-bar-wrap { display: flex; align-items: center; gap: 7px; }
+    .lat-bar-bg {
+      width: 48px; height: 5px; border-radius: 999px; background: var(--surface-2); overflow: hidden;
+      flex-shrink: 0;
+    }
+    .lat-bar-fill { height: 100%; border-radius: 999px; }
+
+    .empty { padding: 28px 12px; text-align: center; color: var(--muted); font-size: 12px; font-family: var(--sans); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <!-- TOP BAR -->
+    <header class="navbar">
+      <div class="brand-group">
+        <div class="shield" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            <span>ClaimBack MCP</span>
+            <span style="color:var(--muted); font-weight:500;">/</span>
+            <span>Live Application Observability</span>
+            <span id="live-badge" class="live-badge"><span class="live-dot"></span><span id="live-badge-text">LIVE</span></span>
+          </div>
+          <div class="brand-sub">Real-time FastAPI server telemetry · 100% derived from actual requests (dashboard polling excluded)</div>
+        </div>
+      </div>
+
+      <div class="nav-controls">
+        <span id="health-chip" class="status-chip healthy">● HEALTHY</span>
+        <span id="uptime-chip" class="status-chip">Up 0s</span>
+        <button type="button" id="pause-btn" class="ctrl-btn">Pause</button>
+        <button type="button" id="reset-btn" class="ctrl-btn">Reset</button>
+        <button type="button" id="theme-btn" class="ctrl-btn">Light</button>
+        <a href="/" class="ctrl-btn primary">← ClaimBack App</a>
+      </div>
+    </header>
+
+    <!-- 4 CORE TELEMETRY CARDS -->
+    <section class="kpi-grid">
+      <!-- Traffic -->
+      <article id="card-traffic" class="card kpi-card" style="--accent: var(--emerald);">
+        <div class="card-head">
+          <span class="card-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2.3"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            Request Traffic
+          </span>
+          <span class="mini-pill">60s WINDOW</span>
+        </div>
+        <div class="metric-row">
+          <span id="kpi-rpm" class="metric-num">0</span>
+          <span class="metric-unit">req / min</span>
+        </div>
+        <div id="kpi-total" class="metric-sub">0 total requests captured</div>
+        <div class="progress-track"><div id="rpm-bar" class="progress-fill" style="width:0%; background:linear-gradient(90deg,#10B981,#34D399);"></div></div>
+      </article>
+
+      <!-- Errors -->
+      <article id="card-errors" class="card kpi-card" style="--accent: var(--red);">
+        <div class="card-head">
+          <span class="card-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--red)" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            Error Rate
+          </span>
+          <span id="err-rate-pill" class="mini-pill">0.00%</span>
+        </div>
+        <div class="metric-row">
+          <span id="kpi-errors" class="metric-num">0</span>
+          <span class="metric-unit">failed (4xx / 5xx)</span>
+        </div>
+        <div id="kpi-err-sub" class="metric-sub">100% success rate across all endpoints</div>
+        <div class="progress-track"><div id="err-bar" class="progress-fill" style="width:100%; background:var(--emerald);"></div></div>
+      </article>
+
+      <!-- Latency + P95 -->
+      <article id="card-latency" class="card kpi-card" style="--accent: var(--violet);">
+        <div class="card-head">
+          <span class="card-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--violet)" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            Response Latency
+          </span>
+          <span class="mini-pill" style="color:var(--violet); border-color:rgba(168,85,247,0.3);">AVG + P95</span>
+        </div>
+        <div class="metric-row">
+          <span id="kpi-avg" class="metric-num">0</span>
+          <span class="metric-unit">ms avg</span>
+        </div>
+        <div class="p95-strip">
+          <span id="kpi-p95">P95: 0 ms</span>
+          <span id="kpi-p50" style="opacity:0.85;">P50: 0 ms</span>
+        </div>
+      </article>
+
+      <!-- Active Users / Devices -->
+      <article id="card-devices" class="card kpi-card" style="--accent: var(--blue);">
+        <div class="card-head">
+          <span class="card-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2.3"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            Active Clients
+          </span>
+          <span class="mini-pill">5m ACTIVE</span>
+        </div>
+        <div class="metric-row">
+          <span id="kpi-devices" class="metric-num">0</span>
+          <span class="metric-unit">users / devices</span>
+        </div>
+        <div id="devices-wrap" class="device-pills">
+          <span class="metric-sub">Interact with ClaimBack to see active devices…</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- LIVE CHARTS -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-label">Throughput · Requests Per Minute (10m)</span>
+          <span class="mini-pill"><span style="color:var(--emerald);">●</span> OK &nbsp;<span style="color:var(--red);">●</span> ERR</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="rpm-svg" width="100%" height="100%" viewBox="0 0 540 185" preserveAspectRatio="none"></svg>
+          <div id="rpm-tip" class="chart-tooltip"></div>
+        </div>
+        <div class="split-banner">
+          <span id="rpm-peak">Peak: 0 req/min</span>
+          <span id="last-sync">Syncing every 1.5s</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-label">Latency Timeline · Last 30 Requests</span>
+          <span id="p95-badge" class="mini-pill" style="color:var(--violet); border-color:rgba(168,85,247,0.35);">P95: 0 ms</span>
+        </div>
+        <div class="chart-wrap">
+          <svg id="lat-svg" width="100%" height="100%" viewBox="0 0 540 185" preserveAspectRatio="none"></svg>
+          <div id="lat-tip" class="chart-tooltip"></div>
+        </div>
+        <div class="split-banner">
+          <span id="fast-split">Local Engine (&lt;150ms): 0</span>
+          <span id="slow-split">External OAuth / I/O (&ge;150ms): 0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BREAKDOWN & LIVE STREAM -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-label">Endpoint Performance Breakdown</span>
+          <span id="ep-count" class="mini-pill">0 routes</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Route</th>
+                <th>Hits</th>
+                <th>Err</th>
+                <th>Avg Latency</th>
+                <th>P95</th>
+                <th>Last</th>
+              </tr>
+            </thead>
+            <tbody id="ep-tbody">
+              <tr><td colspan="6" class="empty">Trigger an audit, X-Ray, or Drive sync to inspect route latency.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-label">Live Activity Stream</span>
+          <div class="filter-row">
+            <button type="button" class="filter-btn active" data-filter="all">All</button>
+            <button type="button" class="filter-btn" data-filter="ok">2xx</button>
+            <button type="button" class="filter-btn" data-filter="err">Errors</button>
+            <button type="button" class="filter-btn" data-filter="slow">Slow</button>
+          </div>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Endpoint</th>
+                <th>Status</th>
+                <th>Latency</th>
+                <th>Client</th>
+              </tr>
+            </thead>
+            <tbody id="log-tbody">
+              <tr><td colspan="5" class="empty">Waiting for live application requests…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let isPaused = false;
+    let activeFilter = 'all';
+    let lastSnapshot = null;
+    let lastTotalSeen = -1;
+    let lastNewestTs = 0;
+
+    function esc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function fmtUptime(s) {
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      if (h > 0) return `${h}h ${m}m`;
+      return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+    }
+
+    function fmtTime(iso) {
+      try { return new Date(iso).toLocaleTimeString('en-IN', { hour12: false }); }
+      catch { return ''; }
+    }
+
+    function fmtMs(v) {
+      const n = Number(v || 0);
+      if (n >= 1000) return `${(n / 1000).toFixed(2)}s`;
+      return `${n.toFixed(n < 10 ? 2 : 1)}ms`;
+    }
+
+    function latColor(ms) {
+      if (ms >= 1000) return '#F59E0B';
+      if (ms >= 200) return '#3B82F6';
+      return '#10B981';
+    }
+
+    function pulseCard(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('flash');
+      void el.offsetWidth;
+      el.classList.add('flash');
+    }
+
+    // Theme toggle
+    const themeBtn = document.getElementById('theme-btn');
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      themeBtn.textContent = t === 'dark' ? '☀ Light' : '☾ Dark';
+      try { localStorage.setItem('cb_obs_theme', t); } catch (_) {}
+    }
+    applyTheme((() => { try { return localStorage.getItem('cb_obs_theme') || 'dark'; } catch { return 'dark'; } })());
+    themeBtn.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+    });
+
+    // Pause / Live toggle
+    const pauseBtn = document.getElementById('pause-btn');
+    pauseBtn.addEventListener('click', () => {
+      isPaused = !isPaused;
+      pauseBtn.textContent = isPaused ? 'Resume' : 'Pause';
+      const badge = document.getElementById('live-badge');
+      const txt = document.getElementById('live-badge-text');
+      badge.classList.toggle('paused', isPaused);
+      txt.textContent = isPaused ? 'PAUSED' : 'LIVE';
+      if (!isPaused) poll();
+    });
+
+    // Reset telemetry button
+    const resetBtn = document.getElementById('reset-btn');
+    if (resetBtn) {
+      resetBtn.addEventListener('click', async () => {
+        resetBtn.disabled = true;
+        const origText = resetBtn.textContent;
+        resetBtn.textContent = 'Resetting…';
+        try {
+          const res = await fetch('/api/metrics/reset', { method: 'POST' });
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          lastTotalSeen = -1;
+          lastNewestTs = 0;
+          renderSnapshot(await res.json());
+          resetBtn.textContent = 'Cleared ✓';
+          setTimeout(() => { resetBtn.textContent = origText; }, 1000);
+        } catch (_) {
+          resetBtn.textContent = origText;
+        } finally {
+          resetBtn.disabled = false;
+        }
+      });
+    }
+
+    // Stream filters
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter || 'all';
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+        if (lastSnapshot) renderLogs(lastSnapshot.recent_logs || [], false);
+      });
+    });
+
+    // Tooltip helper
+    function bindTooltips(svgEl, tipEl) {
+      svgEl.onmousemove = (e) => {
+        const target = e.target.closest('[data-tip]');
+        if (!target) { tipEl.style.opacity = '0'; return; }
+        tipEl.innerHTML = target.getAttribute('data-tip');
+        const rect = svgEl.parentElement.getBoundingClientRect();
+        const x = Math.min(rect.width - 170, Math.max(8, e.clientX - rect.left + 12));
+        const y = Math.max(8, e.clientY - rect.top - 48);
+        tipEl.style.left = x + 'px';
+        tipEl.style.top = y + 'px';
+        tipEl.style.opacity = '1';
+      };
+      svgEl.onmouseleave = () => { tipEl.style.opacity = '0'; };
+    }
+
+    function renderRpmChart(series) {
+      const svg = document.getElementById('rpm-svg');
+      const tip = document.getElementById('rpm-tip');
+      const w = 540, h = 185, padT = 18, padB = 26, padL = 10, padR = 10;
+      const plotH = h - padT - padB;
+      const peak = Math.max(1, ...series.map(b => b.total || 0));
+      document.getElementById('rpm-peak').textContent = `Peak: ${Math.max(0, ...series.map(b => b.total || 0))} req/min`;
+
+      const slot = (w - padL - padR) / series.length;
+      const barW = Math.max(20, slot - 14);
+
+      let out = `
+        <defs>
+          <linearGradient id="okGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#34D399"/>
+            <stop offset="100%" stop-color="#059669" stop-opacity="0.72"/>
+          </linearGradient>
+          <linearGradient id="nowGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#6EE7B7"/>
+            <stop offset="100%" stop-color="#10B981"/>
+          </linearGradient>
+        </defs>`;
+
+      for (let i = 0; i <= 3; i++) {
+        const gy = padT + (plotH / 3) * i;
+        out += `<line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="var(--grid-line)" stroke-width="1"/>`;
+      }
+
+      series.forEach((b, idx) => {
+        const x = padL + idx * slot + (slot - barW) / 2;
+        const okH = ((b.ok || 0) / peak) * plotH;
+        const errH = ((b.errors || 0) / peak) * plotH;
+        const yBase = h - padB;
+        const yOk = yBase - okH;
+        const yErr = yOk - errH;
+        const isNow = b.minute_offset === 0;
+        const lbl = isNow ? 'now' : `${b.minute_offset}m`;
+        const tipHtml = esc(`${lbl === 'now' ? 'Current minute' : lbl + ' ago'}<br>Total: ${b.total} · OK: ${b.ok} · Err: ${b.errors}`);
+
+        // Subtle track column
+        out += `<rect x="${x}" y="${padT}" width="${barW}" height="${plotH}" rx="6" fill="var(--grid-line)" opacity="0.45" data-tip="${tipHtml}"/>`;
+
+        if (okH > 0) {
+          out += `<rect x="${x}" y="${yOk}" width="${barW}" height="${Math.max(4, okH)}" rx="6" fill="${isNow ? 'url(#nowGrad)' : 'url(#okGrad)'}" data-tip="${tipHtml}"/>`;
+        }
+        if (errH > 0) {
+          out += `<rect x="${x}" y="${yErr}" width="${barW}" height="${Math.max(4, errH)}" rx="5" fill="#EF4444" data-tip="${tipHtml}"/>`;
+        }
+        if (b.total > 0) {
+          out += `<text x="${x + barW / 2}" y="${Math.max(12, yErr - 5)}" fill="var(--text)" font-size="10.5" font-weight="700" font-family="monospace" text-anchor="middle">${b.total}</text>`;
+        }
+        out += `<text x="${x + barW / 2}" y="${h - 7}" fill="${isNow ? 'var(--emerald)' : 'var(--muted)'}" font-size="10" font-weight="${isNow ? '800' : '600'}" font-family="monospace" text-anchor="middle">${lbl}</text>`;
+      });
+
+      svg.innerHTML = out;
+      bindTooltips(svg, tip);
+    }
+
+    function renderLatencyChart(series, p95) {
+      const svg = document.getElementById('lat-svg');
+      const tip = document.getElementById('lat-tip');
+      const w = 540, h = 185, padT = 20, padB = 22, padL = 14, padR = 14;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      if (!series || series.length === 0) {
+        svg.innerHTML = `<text x="${w / 2}" y="${h / 2}" fill="var(--muted)" font-size="12" font-family="monospace" text-anchor="middle">Perform an action in ClaimBack to stream latency samples</text>`;
+        return;
+      }
+
+      const maxVal = Math.max(20, p95 || 0, ...series.map(p => p.latency_ms || 0)) * 1.15;
+      const stepX = series.length > 1 ? plotW / (series.length - 1) : 0;
+      const pts = series.map((p, idx) => ({
+        ...p,
+        x: series.length > 1 ? padL + idx * stepX : w / 2,
+        y: padT + plotH - ((p.latency_ms || 0) / maxVal) * plotH,
+      }));
+
+      // Smooth cubic curve path
+      let lineD = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i], p1 = pts[i + 1];
+        const cx = ((p0.x + p1.x) / 2).toFixed(1);
+        lineD += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
+      }
+      const areaD = `${lineD} L ${pts[pts.length - 1].x.toFixed(1)} ${(h - padB).toFixed(1)} L ${pts[0].x.toFixed(1)} ${(h - padB).toFixed(1)} Z`;
+
+      const p95Y = padT + plotH - ((p95 || 0) / maxVal) * plotH;
+
+      let out = `
+        <defs>
+          <linearGradient id="latFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#3B82F6" stop-opacity="0.32"/>
+            <stop offset="100%" stop-color="#3B82F6" stop-opacity="0.01"/>
+          </linearGradient>
+        </defs>`;
+
+      for (let i = 0; i <= 3; i++) {
+        const gy = padT + (plotH / 3) * i;
+        out += `<line x1="${padL}" y1="${gy}" x2="${w - padR}" y2="${gy}" stroke="var(--grid-line)" stroke-width="1"/>`;
+      }
+
+      if (pts.length > 1) {
+        out += `<path d="${areaD}" fill="url(#latFill)"/>`;
+        out += `<path d="${lineD}" fill="none" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round"/>`;
+      }
+
+      // P95 threshold line
+      out += `<line x1="${padL}" y1="${p95Y.toFixed(1)}" x2="${w - padR}" y2="${p95Y.toFixed(1)}" stroke="#A855F7" stroke-dasharray="5 4" stroke-width="1.4" opacity="0.9"/>`;
+      out += `<rect x="${w - padR - 108}" y="${Math.max(4, p95Y - 19).toFixed(1)}" width="106" height="16" rx="5" fill="#A855F7" fill-opacity="0.18" stroke="#A855F7" stroke-opacity="0.45"/>`;
+      out += `<text x="${w - padR - 55}" y="${Math.max(15, p95Y - 8).toFixed(1)}" fill="#C084FC" font-size="9.5" font-weight="800" font-family="monospace" text-anchor="middle">P95 · ${fmtMs(p95)}</text>`;
+
+      pts.forEach((p, idx) => {
+        const isLast = idx === pts.length - 1;
+        const fill = p.is_error ? '#EF4444' : latColor(p.latency_ms);
+        const tipHtml = esc(`${p.path} (${p.status_code})<br>Latency: ${fmtMs(p.latency_ms)}`);
+        if (isLast) {
+          out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7" fill="${fill}" opacity="0.22"/>`;
+        }
+        out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${isLast ? 4.4 : 3.4}" fill="${fill}" stroke="var(--chart-bg)" stroke-width="1.5" data-tip="${tipHtml}" style="cursor:pointer;"/>`;
+      });
+
+      svg.innerHTML = out;
+      bindTooltips(svg, tip);
+    }
+
+    function renderLogs(logs, animateNew) {
+      const tbody = document.getElementById('log-tbody');
+      const filtered = logs.filter(ev => {
+        if (activeFilter === 'ok') return !ev.is_error;
+        if (activeFilter === 'err') return ev.is_error;
+        if (activeFilter === 'slow') return ev.latency_ms >= 200;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty">No requests match this filter yet.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(ev => {
+        const isFresh = animateNew && lastNewestTs > 0 && ev.ts > lastNewestTs;
+        const cls = isFresh ? (ev.is_error ? 'arrive-err' : 'arrive-ok') : '';
+        const mCls = ['GET', 'POST', 'DELETE'].includes(ev.method) ? `m-${ev.method}` : 'm-OTHER';
+        return `
+          <tr class="${cls}">
+            <td style="color:var(--muted); white-space:nowrap;">${esc(fmtTime(ev.iso_time))}</td>
+            <td style="color:var(--text);"><span class="method ${mCls}">${esc(ev.method)}</span>${esc(ev.path)}</td>
+            <td><span class="code-badge ${ev.is_error ? 'code-err' : 'code-ok'}">${ev.status_code}</span></td>
+            <td style="color:${latColor(ev.latency_ms)}; font-weight:700;">${fmtMs(ev.latency_ms)}</td>
+            <td style="color:var(--muted); white-space:nowrap;">${esc(ev.device_label)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function renderSnapshot(d) {
+      const isNewTraffic = lastTotalSeen >= 0 && d.traffic.total_requests > lastTotalSeen;
+      lastSnapshot = d;
+
+      // Health & Header
+      document.documentElement.setAttribute('data-health', d.health || 'HEALTHY');
+      const healthChip = document.getElementById('health-chip');
+      healthChip.textContent = `● ${d.health}`;
+      healthChip.className = 'status-chip ' + (d.health === 'DEGRADED' ? 'degraded' : d.health === 'WARNING' ? 'warning' : 'healthy');
+      document.getElementById('uptime-chip').textContent = `Up ${fmtUptime(d.uptime_sec || 0)}`;
+      document.getElementById('last-sync').textContent = `Updated ${fmtTime(d.generated_at)}`;
+
+      // 1. Traffic
+      document.getElementById('kpi-rpm').textContent = d.traffic.requests_per_minute;
+      document.getElementById('kpi-total').textContent = `${d.traffic.total_requests} total request(s) captured`;
+      const peakRpm = Math.max(10, ...d.traffic.rpm_series.map(b => b.total || 0));
+      document.getElementById('rpm-bar').style.width = `${Math.min(100, Math.round((d.traffic.requests_per_minute / peakRpm) * 100))}%`;
+
+      // 2. Error Monitoring
+      const failed = d.errors.failed_requests;
+      const errRate = d.errors.error_rate_pct;
+      const errNum = document.getElementById('kpi-errors');
+      errNum.textContent = failed;
+      errNum.style.color = failed > 0 ? 'var(--red)' : 'var(--text)';
+      document.getElementById('err-rate-pill').textContent = `${errRate}%`;
+      document.getElementById('kpi-err-sub').textContent = failed > 0
+        ? `${errRate}% error rate across ${d.traffic.total_requests} request(s)`
+        : '100% success rate across all endpoints';
+      const errBar = document.getElementById('err-bar');
+      errBar.style.width = failed > 0 ? `${Math.max(8, Math.min(100, errRate))}%` : '100%';
+      errBar.style.background = failed > 0 ? 'var(--red)' : 'var(--emerald)';
+
+      // 3. Latency (Avg + P95)
+      document.getElementById('kpi-avg').textContent = Number(d.latency.avg_ms || 0).toFixed(1);
+      document.getElementById('kpi-p95').textContent = `P95: ${fmtMs(d.latency.p95_ms)}`;
+      document.getElementById('kpi-p50').textContent = `P50: ${fmtMs(d.latency.p50_ms)}`;
+      document.getElementById('p95-badge').textContent = `P95: ${fmtMs(d.latency.p95_ms)}`;
+
+      // 4. Active Users / Devices
+      document.getElementById('kpi-devices').textContent = d.active_users.count;
+      const devWrap = document.getElementById('devices-wrap');
+      if (d.active_users.devices.length === 0) {
+        devWrap.innerHTML = `<span class="metric-sub">Interact with ClaimBack to see active devices…</span>`;
+      } else {
+        devWrap.innerHTML = d.active_users.devices.map(dev =>
+          `<span class="device-chip"><span class="device-dot"></span>${esc(dev.label)} <span style="opacity:0.65;">#${esc(dev.device_id)}</span> (${dev.hits})</span>`
+        ).join('');
+      }
+
+      // Fast local vs slow external split
+      const series = d.latency.series || [];
+      const fastCount = series.filter(x => x.latency_ms < 150).length;
+      const slowCount = series.length - fastCount;
+      document.getElementById('fast-split').textContent = `Local Deterministic (<150ms): ${fastCount}`;
+      document.getElementById('slow-split').textContent = `External OAuth / I/O (≥150ms): ${slowCount}`;
+
+      renderRpmChart(d.traffic.rpm_series || []);
+      renderLatencyChart(series, d.latency.p95_ms);
+
+      // Endpoints Table
+      const eps = d.endpoints || [];
+      document.getElementById('ep-count').textContent = `${eps.length} route(s)`;
+      const epBody = document.getElementById('ep-tbody');
+      if (eps.length === 0) {
+        epBody.innerHTML = `<tr><td colspan="6" class="empty">Trigger an audit, X-Ray, or Drive sync to inspect route latency.</td></tr>`;
+      } else {
+        const maxAvg = Math.max(1, ...eps.map(e => e.avg_ms || 0));
+        epBody.innerHTML = eps.map(ep => {
+          const parts = ep.route.split(' ');
+          const method = parts[0] || 'GET';
+          const path = parts.slice(1).join(' ');
+          const mCls = ['GET', 'POST', 'DELETE'].includes(method) ? `m-${method}` : 'm-OTHER';
+          const pct = Math.max(6, Math.min(100, Math.round((ep.avg_ms / maxAvg) * 100)));
+          const col = latColor(ep.avg_ms);
+          return `
+            <tr>
+              <td style="color:var(--text);"><span class="method ${mCls}">${esc(method)}</span>${esc(path)}</td>
+              <td>${ep.hits}</td>
+              <td style="color:${ep.errors > 0 ? 'var(--red)' : 'var(--muted)'}; font-weight:${ep.errors > 0 ? '800' : '500'};">${ep.errors}</td>
+              <td>
+                <div class="lat-bar-wrap">
+                  <span style="min-width:56px; color:${col}; font-weight:700;">${fmtMs(ep.avg_ms)}</span>
+                  <div class="lat-bar-bg"><div class="lat-bar-fill" style="width:${pct}%; background:${col};"></div></div>
+                </div>
+              </td>
+              <td style="color:var(--violet); font-weight:700;">${fmtMs(ep.p95_ms)}</td>
+              <td><span class="code-badge ${ep.last_status >= 400 ? 'code-err' : 'code-ok'}">${ep.last_status}</span></td>
+            </tr>`;
+        }).join('');
+      }
+
+      // Live Logs
+      const logs = d.recent_logs || [];
+      renderLogs(logs, isNewTraffic);
+
+      if (isNewTraffic) {
+        pulseCard('card-traffic');
+        pulseCard('card-latency');
+      }
+      lastTotalSeen = d.traffic.total_requests;
+      if (logs.length > 0 && logs[0].ts) {
+        lastNewestTs = logs[0].ts;
+      }
+    }
+
+    async function poll() {
+      if (isPaused) return;
+      try {
+        const res = await fetch('/api/metrics/live', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        renderSnapshot(await res.json());
+      } catch (_) {
+        document.getElementById('last-sync').textContent = 'Reconnecting…';
+      }
+    }
+
+    poll();
+    setInterval(poll, 1500);
+  </script>
+</body>
+</html>

@@ -865,3 +865,353 @@ def approve_hitl_endpoint(req: ApprovalRequest):
         slas["live_calendar_event"] = {"mode": "offline_fallback", "error": str(exc)}
 
     return {"draft": draft, "slas": slas}
+
+
+# --- Feature: Visual Hospital Bill "Red-Pen X-Ray" (PyMuPDF Auto-Highlighter) ---
+import re as _xray_re
+from fastapi.responses import Response as _XrayResponse
+from pydantic import Field as _XrayField
+from mcp_server.bill_xray import annotate_bill_pdf as _annotate_bill_pdf
+
+
+class BillXRayRequest(BaseModel):
+    record_id: Optional[str] = None
+    duplicate_charges: list = _XrayField(default_factory=list)
+    total_duplicate_overcharge_inr: Optional[float] = None
+
+
+def _resolve_bill_pdf_path(record_id: Optional[str] = None) -> tuple[Path, str]:
+    """Resolve either the uploaded vault PDF for record_id or the Bengaluru sample bill."""
+    if record_id:
+        safe_id = _xray_re.sub(r"[^A-Za-z0-9_-]", "", str(record_id))
+        if safe_id:
+            uploaded = UPLOADS_DIR / f"{safe_id}_bill.pdf"
+            if uploaded.exists():
+                return uploaded, safe_id
+
+    sample_pdf = BASE_DIR / "sample_data" / "sample_bill_bengaluru.pdf"
+    if sample_pdf.exists():
+        return sample_pdf, "CB-204"
+
+    raise HTTPException(status_code=404, detail="Hospital bill PDF not found for Red-Pen X-Ray.")
+
+
+def _serialize_dup_item(d) -> dict:
+    if isinstance(d, dict):
+        return d
+    if hasattr(d, "model_dump"):
+        return d.model_dump()
+    if hasattr(d, "dict"):
+        return d.dict()
+    return {
+        "description": getattr(d, "description", None) or getattr(d, "item", "") or "",
+        "amount_inr": getattr(d, "amount_inr", 0) or 0,
+        "similarity": getattr(d, "similarity", None) or getattr(d, "similarity_score", None),
+    }
+
+
+def _extract_dupes_from_pdf(pdf_path: Path) -> list[dict]:
+    """Call extract_bill_items whether it accepts raw PDF bytes or a file path."""
+    raw_bytes = pdf_path.read_bytes()
+    parsed = None
+    for arg in (raw_bytes, str(pdf_path), pdf_path):
+        try:
+            parsed = extract_bill_items(arg)
+            if parsed:
+                break
+        except Exception:
+            continue
+    if parsed is None:
+        return []
+    if isinstance(parsed, tuple):
+        items = parsed[0]
+    elif isinstance(parsed, dict):
+        items = parsed.get("items") or parsed.get("line_items") or parsed.get("bill_items") or []
+    else:
+        items = parsed
+    detected = detect_duplicate_bill_items(items)
+    return [_serialize_dup_item(d) for d in (detected or [])]
+
+
+def _run_bill_xray(
+    record_id: Optional[str] = None,
+    duplicate_charges: Optional[list] = None,
+    total_overcharge_inr: Optional[float] = None,
+    dpi: int = 145,
+) -> tuple[dict, Path, str]:
+    pdf_path, label = _resolve_bill_pdf_path(record_id)
+    dupes = [_serialize_dup_item(d) for d in (duplicate_charges or [])]
+
+    if not dupes:
+        dupes = _extract_dupes_from_pdf(pdf_path)
+        if total_overcharge_inr is None and dupes:
+            total_overcharge_inr = sum(float(d.get("amount_inr") or 0) for d in dupes)
+
+    result = _annotate_bill_pdf_with_fallback(pdf_path, dupes, total_overcharge_inr, dpi)
+    return result, pdf_path, label
+
+
+def _annotate_bill_pdf_with_fallback(
+    pdf_path: Path,
+    dupes: list[dict],
+    total_overcharge_inr: Optional[float],
+    dpi: int,
+) -> dict:
+    result = _annotate_bill_pdf(
+        pdf_path,
+        dupes,
+        total_overcharge_inr=total_overcharge_inr,
+        dpi=dpi,
+    )
+    if dupes and result["highlighted_count"] == 0:
+        pdf_dupes = _extract_dupes_from_pdf(pdf_path)
+        if pdf_dupes:
+            pdf_total = sum(float(d.get("amount_inr") or 0) for d in pdf_dupes)
+            result = _annotate_bill_pdf(
+                pdf_path,
+                pdf_dupes,
+                total_overcharge_inr=pdf_total,
+                dpi=dpi,
+            )
+    return result
+
+
+@app.post("/api/bill-xray/preview")
+def bill_xray_preview_endpoint(req: BillXRayRequest):
+    result, pdf_path, label = _run_bill_xray(
+        record_id=req.record_id,
+        duplicate_charges=req.duplicate_charges,
+        total_overcharge_inr=req.total_duplicate_overcharge_inr,
+        dpi=145,
+    )
+    qs = f"?record_id={label}" if req.record_id and label != "CB-204" else ""
+    return {
+        "source_pdf": pdf_path.name,
+        "label": label,
+        "pages_count": result["pages_count"],
+        "highlighted_count": result["highlighted_count"],
+        "total_overcharge_inr": result["total_overcharge_inr"],
+        "latency_ms": result["latency_ms"],
+        "matches": result["matches"],
+        "page_images_base64": result["page_images_base64"],
+        "download_url": f"/api/bill-xray/download{qs}",
+    }
+
+
+@app.get("/api/bill-xray/download")
+def bill_xray_download_endpoint(record_id: Optional[str] = None):
+    result, _, label = _run_bill_xray(record_id=record_id, dpi=72)
+    filename = f"ClaimBack_RedPen_XRay_{label}.pdf"
+    return _XrayResponse(
+        content=result["pdf_bytes"],
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+# --- Brownie Challenge 3: Live Application Observability Middleware & Dashboard ---
+import time as _obs_time
+import uuid as _obs_uuid
+from fastapi import Request as _ObsRequest
+from mcp_server.observability import (
+    make_fallback_device_id as _obs_fallback_device_id,
+    observability_store as _obs_store,
+)
+
+
+@app.middleware("http")
+async def observability_telemetry_middleware(request: _ObsRequest, call_next):
+    path = request.url.path
+    if not _obs_store.should_track(path):
+        return await call_next(request)
+
+    t0 = _obs_time.perf_counter()
+    ua = request.headers.get("user-agent", "")
+    client_ip = request.client.host if request.client else "local"
+    existing_cookie = request.cookies.get("cb_device_id")
+    set_cookie_id = None
+
+    if existing_cookie:
+        device_id = existing_cookie
+    elif path == "/":
+        device_id = _obs_uuid.uuid4().hex[:10]
+        set_cookie_id = device_id
+    else:
+        device_id = _obs_fallback_device_id(client_ip, ua)
+
+    try:
+        response = await call_next(request)
+    except Exception:
+        latency_ms = (_obs_time.perf_counter() - t0) * 1000.0
+        _obs_store.record(
+            method=request.method,
+            path=path,
+            status_code=500,
+            latency_ms=latency_ms,
+            device_id=device_id,
+            user_agent=ua,
+        )
+        raise
+
+    latency_ms = (_obs_time.perf_counter() - t0) * 1000.0
+    _obs_store.record(
+        method=request.method,
+        path=path,
+        status_code=response.status_code,
+        latency_ms=latency_ms,
+        device_id=device_id,
+        user_agent=ua,
+    )
+    if set_cookie_id:
+        response.set_cookie(
+            key="cb_device_id",
+            value=set_cookie_id,
+            max_age=86400,
+            samesite="lax",
+            httponly=True,
+        )
+    return response
+
+
+@app.get("/api/metrics/live")
+def get_live_observability_metrics():
+    return _obs_store.snapshot()
+
+
+@app.post("/api/metrics/reset")
+def reset_observability_metrics():
+    return _obs_store.reset()
+
+
+@app.get("/observability")
+def serve_observability_dashboard():
+    obs_path = FRONTEND_DIR / "observability.html"
+    if not obs_path.exists():
+        raise HTTPException(status_code=404, detail="Observability dashboard not found.")
+    return FileResponse(str(obs_path))
+
+# --- Feature: 1-Click Legal-Grade Bima Bharosa Evidence Pack PDF (with Exhibit A X-Ray) ---
+from fastapi.responses import Response as _EvResponse
+from pydantic import Field as _EvField
+from mcp_server.evidence_pack import build_evidence_pack_pdf as _build_evidence_pack_pdf
+
+
+class EvidencePackRequest(BaseModel):
+    record_id: Optional[str] = None
+    case_id: str = "CB-204"
+    policyholder_name: Optional[str] = None
+    policy_number: Optional[str] = None
+    insurer: Optional[str] = None
+    claimed_amount_inr: Optional[float] = None
+    continuous_coverage_months: Optional[int] = None
+    breaches: list = _EvField(default_factory=list)
+    duplicate_charges: list = _EvField(default_factory=list)
+    total_duplicate_overcharge_inr: Optional[float] = None
+    gro_draft_text: Optional[str] = None
+
+
+@app.post("/api/evidence-pack/download")
+def download_evidence_pack_endpoint(req: EvidencePackRequest):
+    case_data = load_case(req.case_id or "CB-204")
+    ph = case_data.get("policyholder") or {}
+
+    breaches = req.breaches
+    dupes = req.duplicate_charges
+    total_dupe = req.total_duplicate_overcharge_inr
+    gro_text = req.gro_draft_text
+
+    if not breaches and not dupes:
+        eval_res = evaluate_audit(AuditRequest())
+        rep = eval_res.get("report") or {}
+        breaches = rep.get("breaches") or []
+        dupes = rep.get("duplicate_charges") or []
+        if total_dupe is None:
+            total_dupe = rep.get("total_duplicate_overcharge_inr") or 0
+
+    if total_dupe is None:
+        total_dupe = sum(float((d or {}).get("amount_inr") or 0) for d in dupes if isinstance(d, dict))
+
+    if not gro_text:
+        try:
+            draft_obj = build_gro_draft(case_data, breaches, dupes)
+            gro_text = draft_obj.get("draft_body") if isinstance(draft_obj, dict) else str(draft_obj)
+        except Exception:
+            nl = chr(10)
+            gro_text = (
+                f"Dear Grievance Redressal Officer,{nl}{nl}"
+                f"Please review claim {req.case_id or 'CB-204'} under IRDAI 2024 Master Circular mandates "
+                f"and remove flagged duplicate hospital charges totaling Rs. {int(round(float(total_dupe or 0))):,}.{nl}{nl}"
+                f"Regards,{nl}{req.policyholder_name or ph.get('name') or 'Policyholder'}"
+            )
+
+    xray_res, bill_path, label = _run_bill_xray(
+        record_id=req.record_id,
+        duplicate_charges=dupes,
+        total_overcharge_inr=total_dupe,
+        dpi=72,
+    )
+
+    summary = {
+        "case_id": req.case_id or label or "CB-204",
+        "policyholder_name": req.policyholder_name or ph.get("name") or "Policyholder",
+        "policy_number": req.policy_number or ph.get("policy_number") or "SH-IND-2020-88412",
+        "insurer": req.insurer or ph.get("insurer") or "Sample Health Insurance Co.",
+        "claimed_amount_inr": req.claimed_amount_inr or ph.get("claim_amount_inr") or 173140,
+        "continuous_coverage_months": req.continuous_coverage_months or ph.get("continuous_coverage_months") or 72,
+    }
+
+    pack = _build_evidence_pack_pdf(
+        case_summary=summary,
+        breaches=breaches,
+        duplicate_charges=dupes,
+        total_duplicate_overcharge_inr=float(total_dupe or 0),
+        gro_draft_text=gro_text,
+        bill_pdf_path=bill_path,
+        xray_pdf_bytes=xray_res.get("pdf_bytes"),
+    )
+
+    filename = f"ClaimBack_Evidence_Pack_{summary['case_id']}.pdf"
+    return _EvResponse(
+        content=pack["pdf_bytes"],
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-ClaimBack-Bill-SHA256": pack["bill_sha256"],
+            "X-ClaimBack-Total-Pages": str(pack["total_pages"]),
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# Insurer Rejection Decoder & Auto-Rebuttal (deterministic, no LLM calls)
+# ---------------------------------------------------------------------------
+from pydantic import Field as _RDField
+
+from mcp_server.rejection_decoder import (
+    MAX_LETTER_CHARS as _RD_MAX_CHARS,
+    PRESETS as _RD_PRESETS,
+    decode_rejection as _rd_decode,
+)
+
+
+class RejectionDecoderRequest(BaseModel):
+    rejection_text: str = _RDField(..., min_length=1, max_length=_RD_MAX_CHARS)
+    continuous_coverage_months: Optional[int] = _RDField(default=None, ge=0, le=1200)
+    duplicate_overcharge_inr: Optional[float] = _RDField(default=None, ge=0)
+
+
+@app.post("/api/rejection-decoder")
+def rejection_decoder_endpoint(req: RejectionDecoderRequest):
+    try:
+        return _rd_decode(
+            req.rejection_text,
+            continuous_coverage_months=req.continuous_coverage_months,
+            duplicate_overcharge_inr=req.duplicate_overcharge_inr,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+
+
+@app.get("/api/rejection-decoder/presets")
+def rejection_decoder_presets_endpoint():
+    return {"presets": _RD_PRESETS}
