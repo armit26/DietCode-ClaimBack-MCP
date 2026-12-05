@@ -290,3 +290,14 @@ python voice_elevenlabs.py
 ---
 
 **Team Diet Code**
+
+## Team Contributions
+
+ClaimBack MCP was developed collaboratively by Team Diet Code. These credits summarize the work recorded in the repository history; see [contribution.md](./contribution.md) for details and branch-status context.
+
+- **[Armit (@armit26)](https://github.com/armit26):** Project foundation, deterministic IRDAI audit engine, FastMCP/FastAPI and Google integrations, claim workflow UI, vault, evidence and observability features, and developer tooling.
+- **[Ayush Singh (@VoidxAyush)](https://github.com/VoidxAyush):** Privacy masking and multilingual voice generation, theme transitions, and security and licensing documentation.
+- **[Neha Reddy (@nehareddies)](https://github.com/nehareddies):** Hospital bill and policy PDF parsers, sample data and parser tests, and deterministic rejection decoding with rebuttal support.
+- **[Ankit Kumar (@gautam24jun)](https://github.com/gautam24jun):** Frontend controls for the claim audit workflow.
+
+The guided chatbot was proposed in [PR #23](https://github.com/armit26/DietCode-ClaimBack-MCP/pull/23), which is closed without a merge. Refer to the PR or your fork when showcasing that work; it is not part of upstream `main`.
